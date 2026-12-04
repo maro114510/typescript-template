@@ -11,11 +11,11 @@ Every external claim below carries a source tag such as [S1]. The Sources sectio
 | Candidate | What it is | Version checked |
 |---|---|---|
 | TypeScript 7 | The native port of the compiler, published as the `typescript` package. It is the `latest` tag on npm [S1] [S10] | 7.0.2 |
-| TypeScript 6 | The last release based on the JavaScript codebase [S2] | 6.0.3 |
+| TypeScript 6 | The last release based on the JavaScript codebase [S2] | 6.0.3 [S10] |
 | TypeScript 7 with the 6 API alongside | `tsc` from 7, and `typescript` aliased to `@typescript/typescript6` for tools that import the compiler API [S1] | 7.0.2 and 6.0.2 of the compatibility package |
 | Node.js type stripping alone | Node.js erases types and runs the file. It performs no type checking [S5] | Node.js 26.13.0 |
 
-Transpile-only tools such as esbuild, swc, and Oxc are not compiler candidates. The Issue fixes the official compiler as the reference for type errors, and those tools report none. They may later emit JavaScript, and none of them replaces `tsc` as the type checker.
+Tools that only erase or transpile types are not compiler candidates. The Issue fixes the official compiler as the reference for type errors, and Node.js type stripping, the one such tool this record checks, reports none [S5]. A later Issue may pick one to emit JavaScript, and none of them replaces `tsc` as the type checker.
 
 ### Module system
 
@@ -59,7 +59,6 @@ The criteria come from the Issue: the compiler is the reference for type errors,
 | Reachable from TypeScript consumers | Type-checks under `node20` and `nodenext`. Rejected with TS1479 under `node16` and `node18` [S4] | Type-checks under all of them, with two sets of declarations | Type-checks under all of them |
 | Source runs directly on Node.js | Yes, as an ES module through type stripping [S5] | Yes | Yes, with `require()` and no `import` |
 | Risk of two copies of one package | None | Yes, when both builds load in one process [S8] | None |
-| Matches the language standard | Yes | Yes | No |
 
 ### Module resolution
 
@@ -67,7 +66,7 @@ The criteria come from the Issue: the compiler is the reference for type errors,
 |---|---|---|
 | Rejects an import Node.js cannot resolve | Yes. An extensionless relative import fails with TS2835 | No. The spike type-checks it, and Node.js then fails with `ERR_MODULE_NOT_FOUND` [S7] |
 | Runs the source through Node.js | Yes | Not without extensions |
-| Needs a bundler | No | Yes, to match what it assumes |
+| Needs a bundler | No | Yes, it is meant for bundlers [S3] |
 
 Findings that drive the decision:
 
@@ -452,6 +451,7 @@ The script exited 0 on 2026-12-05 on macOS with Node.js 26.13.0, the consumer mi
 Not verified:
 
 - Windows and Linux, because the spike ran on macOS only.
+- The pinned pnpm 12.26.0 from [T1]. The spike ran with pnpm 12.17.0 from `PATH`, and no check used a pnpm feature that differs between the two, which is itself unchecked.
 - Whether typescript-eslint, or any tool, works with the 6 alias. The record relies on the registry peer range and on the alias install.
 - Build time. The record cites the TypeScript team's numbers [S1] and measured nothing.
 - Declaration files with `.ts` specifiers under compilers older than the two tested, and under tools that bundle declarations.
