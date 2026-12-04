@@ -45,10 +45,7 @@ Both spikes run in temporary directories outside the repository, and no spike co
 
 ```bash
 set -euo pipefail
-# Install the pinned pnpm outside any project, so no project manifest applies to it.
-P=$(mktemp -d)
-(cd "$P" && npm install --prefix "$P" pnpm@12.26.0)
-PNPM="$P/node_modules/.bin/pnpm"
+# Needs any pnpm on PATH. The packageManager field below makes it switch to the pinned version.
 
 # 1. Pinned pnpm and Node, installed by pnpm, recorded in the lockfile.
 W=$(mktemp -d)
@@ -63,23 +60,26 @@ cat > package.json <<'JSON'
   "devEngines": {
     "runtime": { "name": "node", "version": "26.14.0", "onFail": "download" }
   },
+  "scripts": { "node-version": "node -v" },
   "devDependencies": { "typescript": "7.0.2" }
 }
 JSON
-"$PNPM" install
-"$PNPM" install --frozen-lockfile
-test "$("$PNPM" exec node -v)" = "v26.14.0"
-test "$("$PNPM" exec tsc --version)" = "Version 7.0.2"
+pnpm install
+pnpm install --frozen-lockfile
+test "$(pnpm --version)" = "12.26.0"
+test "$(pnpm exec node -v)" = "v26.14.0"
+test "$(pnpm exec tsc --version)" = "Version 7.0.2"
 grep -q "runtime:26.14.0" pnpm-lock.yaml
 grep -q "specifier: 12.26.0" pnpm-lock.yaml
-"$PNPM" pack
+pnpm pack
 
 # 2. A Node pin changed without a lockfile update must fail a frozen install.
 sed -i.bak 's/"26.14.0"/"24.23.0"/' package.json
-if "$PNPM" install --frozen-lockfile; then
+if pnpm install --frozen-lockfile; then
   echo "frozen install accepted a stale lockfile"
   exit 1
 fi
+mv package.json.bak package.json
 
 # 3. The consumer minimum: Node 22.13.0 loads an ES module with require(), with no flag and no warning.
 M=$(mktemp -d)
@@ -94,10 +94,19 @@ cat > package.json <<'JSON'
 }
 JSON
 echo 'export const ok = 1;' > m.mjs
-"$PNPM" install
-test "$("$PNPM" exec node -v)" = "v22.13.0"
-ERR=$("$PNPM" exec node -e "if (require('./m.mjs').ok !== 1) process.exit(1)" 2>&1)
+pnpm install
+test "$(pnpm exec node -v)" = "v22.13.0"
+ERR=$(pnpm exec node -e "if (require('./m.mjs').ok !== 1) process.exit(1)" 2>&1)
 test -z "$ERR"
+NODE_MIN_DIR=$(dirname "$(pnpm exec node -p process.execPath)")
+
+# 4. A CI job for the consumer minimum: install as usual, then run scripts with runtimeOnFail set to ignore,
+#    so they run on the Node.js found on PATH instead of the pin.
+cd "$W"
+export PATH="$NODE_MIN_DIR:$PATH"
+pnpm install --frozen-lockfile
+test "$(pnpm run -s node-version)" = "v26.14.0"
+test "$(pnpm_config_runtime_on_fail=ignore pnpm run -s node-version)" = "v22.13.0"
 ```
 
 ### Node.js with npm
@@ -145,7 +154,7 @@ fi
 
 ### Results
 
-Both scripts exited 0 on 2026-12-04 on macOS with the system Node.js 26.13.0.
+Both scripts exited 0 on 2026-12-04 on macOS with the system Node.js 26.13.0. The pnpm script started from pnpm 12.17.0 on PATH, which switched to the pinned 12.26.0.
 
 | Observation | pnpm | npm |
 |---|---|---|
@@ -157,6 +166,7 @@ Both scripts exited 0 on 2026-12-04 on macOS with the system Node.js 26.13.0.
 | Pin recorded in the lockfile | Node.js `runtime:26.14.0` and pnpm `12.26.0` | Neither |
 | Stale Node.js pin against the lockfile | Frozen install fails with `ERR_PNPM_OUTDATED_LOCKFILE` | Not applicable, since the lockfile holds no Node.js pin |
 | Consumer minimum Node.js 22.13.0 loads an ES module with `require()` and prints nothing | Passed | Not repeated |
+| Scripts run on the Node.js on PATH for a minimum-version job | Only with `runtimeOnFail` set to `ignore`. Without it, `pnpm run` still runs the pinned 26.14.0 while Node.js 22.13.0 is first on PATH | Not applicable |
 
 Not verified:
 
@@ -170,7 +180,7 @@ Not verified:
 |---|---|
 | Runtime | Node.js |
 | Package manager | pnpm |
-| Pinning method | Exact versions in `package.json`, which every local shell and every CI job reads: `packageManager` for pnpm and `devEngines.runtime` with `onFail: download` for Node.js. pnpm installs both and records them in `pnpm-lock.yaml`, and CI runs `pnpm install --frozen-lockfile` |
+| Pinning method | Exact versions in `package.json`: `packageManager` for pnpm and `devEngines.runtime` with `onFail: download` for Node.js. pnpm installs both, records them in `pnpm-lock.yaml`, and runs every `pnpm run` and `pnpm exec` command on the pinned Node.js. CI runs `pnpm install --frozen-lockfile` |
 | Minimum supported Node.js for consumers | 22.13.0, declared as `"engines": { "node": ">=22.13.0" }` |
 
 Pinned values at the time of this decision:
@@ -180,18 +190,23 @@ Pinned values at the time of this decision:
 | `packageManager` | `pnpm@12.26.0` | Latest pnpm on npm, in the pnpm 12 line that the pnpm documentation calls current [S6] |
 | `devEngines.runtime.version` | `26.14.0` | Latest release of Node.js 26, an Active LTS line that is supported the longest [S1] |
 
+These values are a snapshot and this record is not updated when they move. `package.json` and `pnpm-lock.yaml` hold the current values. The rules that pick them, newest Active LTS for development and oldest supported line for consumers, are the decision.
+
 The development version and the consumer minimum are separate on purpose. The development version follows the newest Active LTS line, so it moves when a new line is promoted. The consumer minimum stays at the oldest line that still gets security fixes, and Node.js 22 reaches end of life on 2027-04-30 [S1].
 
 Why this one:
 
 - The pin works without any other tool. Corepack no longer ships with Node.js 26 [S2], and npm only checks its pins, so pnpm is the only candidate whose single manifest field installs the exact package manager and the exact Node.js.
-- A frozen install fails when the Node.js pin and the lockfile disagree, so local and CI cannot drift without a visible error.
+- A frozen install fails when the Node.js pin and the lockfile disagree, so the pin and the lockfile cannot drift apart without a visible error.
 - Consumers install from npm and run on Node.js, so development and test on Node.js match what consumers run.
 
 Consequences:
 
 - Moving to a new Node.js or pnpm version is an edit of two fields and a lockfile update.
 - `engines.node` stays below the development version, so the later CI Issue must test the minimum version as well as the development version. This record does not assign that work.
+- A job for the minimum version must run its scripts with `runtimeOnFail` set to `ignore`, for example through the environment variable `pnpm_config_runtime_on_fail=ignore`, and with the minimum Node.js first on PATH [S7]. Without it, `pnpm run` silently tests the pinned development version, and the minimum is never exercised. The install step of that job runs without the setting.
+- Only commands run through `pnpm run` or `pnpm exec` get the pinned Node.js. A bare `node`, an editor, or a Git hook started outside pnpm uses whatever Node.js is on PATH.
+- Type definitions for Node.js APIs should follow the consumer minimum, not the development version, so that code cannot type-check against an API the minimum lacks. The toolchain choice applies this.
 - Toolchain choices for lint, format, test, and build are outside this record. Vite+ remains a candidate for them, because it follows the `packageManager` field [S12].
 
 ## Reversal conditions
@@ -218,6 +233,7 @@ All sources were accessed on 2026-12-04.
 | S4 | https://nodejs.org/docs/latest/api/modules.html | `require()` of ES modules, no warning since v22.13.0 |
 | S5 | https://pnpm.io/package_json | `packageManager`, `devEngines.runtime`, `onFail`, and lockfile recording |
 | S6 | https://pnpm.io/installation | pnpm 12 as the current line |
+| S7 | https://pnpm.io/settings | The `runtimeOnFail` setting that overrides `devEngines.runtime.onFail` |
 | S8 | https://docs.npmjs.com/cli/v11/configuring-npm/package-json | `devEngines` fields and `onFail` values of npm |
 | S9 | https://docs.npmjs.com/cli/v11/commands/npm-ci | `npm ci` needs a lockfile and never writes it |
 | S10 | https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/ | TypeScript 7.0, the native port |
@@ -228,4 +244,4 @@ All sources were accessed on 2026-12-04.
 | S15 | https://github.com/pnpm/action-setup and https://github.com/actions/setup-node/blob/main/docs/advanced-usage.md | How CI installs pnpm and reads a Node.js version from `package.json` |
 | S16 | https://registry.npmjs.org/pnpm, https://registry.npmjs.org/npm, https://registry.npmjs.org/vite-plus, and https://registry.npmjs.org/typescript | Latest versions and the `engines` fields of npm 12.2.3, vite-plus 1.9.0, and typescript 7.0.2 |
 
-Versions named in this record, each checked with `npm view <package>@<version> version` on 2026-12-04: `node@26.14.0`, `node@24.23.0`, `node@22.13.0`, `pnpm@12.26.0`, `npm@12.2.3`, `typescript@7.0.2`, `vite-plus@1.9.0`, `bun@1.4.5`, `deno@2.9.6`.
+Versions named in this record, each checked with `pnpm view <package>@<version> version` on 2026-12-04: `node@26.14.0`, `node@24.23.0`, `node@22.13.0`, `pnpm@12.26.0`, `npm@12.2.3`, `typescript@7.0.2`, `vite-plus@1.9.0`, `bun@1.4.5`, `deno@2.9.6`.
