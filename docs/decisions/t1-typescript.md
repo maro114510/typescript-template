@@ -73,7 +73,7 @@ Findings that drive the decision:
 - TypeScript 7 adopts the defaults of 6 and turns 6's deprecations into hard errors. The legacy Node.js 10 resolution, the `classic` resolution, `amd`, `umd`, and `system` module outputs, and the ES5 target are gone [S1]. The spike confirms it from `tsc --all`: the resolution values are only `node16`, `nodenext`, and `bundler`.
 - TypeScript 7 ships no compiler API, so tools that import `typescript` stay on 6 until a later 7 release adds one [S1]. Because typescript-eslint caps its peer range just above 6.0 [S10], the choice of a linter in a later Issue can require the alias. The spike installs both lines side by side, and `tsc` runs 7.0.2, `tsc6` runs 6.0.3, and `require("typescript")` loads 6.0.3.
 - Node.js ignores `tsconfig.json`, runs files that hold only erasable syntax, and refuses to strip types inside `node_modules` [S5]. A published package therefore ships JavaScript and declaration files, and its sources run directly only inside the repository.
-- Node.js 26.0.0 removed the flag that transformed enums and similar syntax [S5], so no supported Node.js version runs them from source.
+- Node.js 26.0.0 removed the flag that transformed enums and similar syntax [S5], so the consumer minimum of 26.13.0 from [T1] runs none of them from source.
 - Node.js requires file extensions in `import` [S7]. `rewriteRelativeImportExtensions` lets the source import `./x.ts`, which Node.js runs directly, and rewrites the specifier to `./x.js` in the emitted JavaScript.
 - The declaration files keep the `.ts` extension in relative specifiers. A consumer on 7.0.2 and one on 6.0.3 both type-check against them.
 - `nodenext` is the only module setting of TypeScript 7.0.2 that follows the Node.js release line beyond Node.js 20 [S4]. `node20` is fixed.
@@ -472,7 +472,7 @@ Not verified:
 | Language level | `target` and `lib` both `es2025`, and no DOM library |
 | Node.js types | `types` is `["node"]`, with `@types/node` on the major line of the consumer minimum from [T1] |
 | Configuration files | `tsconfig.json` type-checks with `noEmit`, and `tsconfig.build.json` extends it for the build |
-| Syntax type stripping cannot erase | Not allowed. `erasableSyntaxOnly` rejects enums, namespaces with values, parameter properties, `import =`, `export =`, and angle-bracket assertions. It does not reject decorators, so decorators are also not allowed, and the test or lint Issue must make a decorator fail CI |
+| Syntax type stripping cannot erase | Not allowed. `erasableSyntaxOnly` rejects enums, namespaces with values, parameter properties, `import =`, `export =`, and angle-bracket assertions. It does not reject decorators, so decorators are also not allowed, and a later Issue must make a decorator fail CI in every source file |
 
 Pinned values at the time of this decision:
 
@@ -548,7 +548,7 @@ Consequences:
 - No module in a published graph may use top-level await, because it breaks `require()` for CommonJS consumers.
 - `exactOptionalPropertyTypes` makes the template's code stricter than much of the ecosystem's type declarations. Code that passes `undefined` to an optional property of a dependency must be written without it.
 - Tools that import `typescript`, such as typescript-eslint, will need the alias when the lint Issue picks them. Editors on Vue, MDX, Astro, Svelte, and Angular templates use 6 [S1].
-- The test, lint, and build Issues choose their tools. They must keep `tsc` as the type checker, run an entry point through Node.js type stripping so a decorator fails, and use the settings above.
+- The test, lint, and build Issues choose their tools. They must keep `tsc` as the type checker, make a decorator fail CI in every source file, by running each file through Node.js type stripping or by a lint rule, because the compiler would lower a decorator in the built output while the source no longer runs directly, and use the settings above.
 - The CI job for the consumer minimum from [T1] must run the type check and the built output on Node.js 26.13.0, as the spike does.
 
 ## Reversal conditions
