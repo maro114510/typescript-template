@@ -1,0 +1,21 @@
+# Bootstrap workflow: gives every PR a check until the aggregate check replaces this file.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: echo "Bootstrap check. The aggregate check replaces this job."
