@@ -1,0 +1,231 @@
+# T1: Runtime, package manager, and version pinning
+
+Status: decided on 2026-12-04.
+
+Every external claim below carries a source tag such as [S1]. The Sources section maps each tag to a URL and the date it was accessed.
+
+## Candidates
+
+| Candidate | What it is | Version checked |
+|---|---|---|
+| Node.js with pnpm | Node.js runtime, pnpm as package manager, pnpm installs the pinned Node.js itself | Node.js 26.14.0, pnpm 12.26.0 |
+| Node.js with npm | Node.js runtime, npm as package manager, npm only checks pins | Node.js 26.14.0, npm 12.2.3 |
+| Vite+ | One `vp` CLI that bundles Vite, Vitest, Oxlint, Oxfmt, Rolldown, tsdown and manages Node.js and the package manager [S11] | vite-plus 1.9.0 |
+| Bun | Own runtime and package manager | bun 1.4.5 |
+| Deno | Own runtime with npm compatibility | deno 2.9.6 |
+
+## Comparison
+
+The criteria come from the Issue: npm consumer compatibility and reproducible installs outweigh raw speed.
+
+| Criterion | Node.js with pnpm | Node.js with npm | Vite+ | Bun | Deno |
+|---|---|---|---|---|---|
+| Runs the code the way consumers run it | Yes, consumers install from npm and run on Node.js | Yes | Yes, vite-plus 1.9.0 requires Node.js `^22.18.0 \|\| ^24.11.0 \|\| >=26.0.0` [S16] | No, tests would run on a different runtime than consumers | No, same reason |
+| Runtime support horizon | Node.js 26 is Active LTS since 2026-10-28 and reaches end of life on 2029-04-30 [S1] | Same | Same | Not applicable | Not applicable |
+| Exact pin of the package manager | `packageManager` takes an exact version, and a different pnpm switches to the pinned one [S5] | `devEngines.packageManager` is checked only, with `onFail` of `warn`, `error`, or `ignore` [S8] | `vp` reads `packageManager` first, then `devEngines.packageManager` [S12] | Bun is both runtime and package manager, so pinning means pinning the runtime | Same |
+| Exact pin of Node.js | `devEngines.runtime` with `onFail: download` installs it, and the exact version and checksum go into the lockfile [S5] | `devEngines.runtime` is checked only, so nothing installs the pinned version [S8] | `vp env pin` manages Node.js [S11] | Not applicable | Not applicable |
+| Frozen install in CI | `pnpm install --frozen-lockfile` | `npm ci` requires a lockfile and never writes to it [S9] | Delegates to the selected package manager [S12] | Not checked | Not checked |
+| Node.js API coverage | Full | Full | Full | Partial. The Bun page lists missing `Module#load`, `registerHooks`, `findPackageJSON`, and `stripTypeScriptTypes` against Node.js 26 [S13] | Partial. The Deno page says some APIs are partial and packages with native addons need a local `node_modules` [S14] |
+| Package manager shipped with Node.js | pnpm is separate, installed by `pnpm/action-setup` or `pnpm/setup` [S15] | npm ships with Node.js, but the bundled npm is not the pinned one. This machine's Node.js 26.13.0 bundled npm 11.20.0, while npm 12.2.3 needs Node.js `^22.22.2 \|\| ^24.15.0 \|\| >=26.0.0` [S16] | Separate global CLI | Separate | Separate |
+
+Findings that drive the decision:
+
+- Corepack is distributed only with Node.js before 25.0.0, so a pin that relies on Corepack does not reach Node.js 26 [S2].
+- Node.js runs TypeScript files that hold only erasable syntax, and type stripping is stable since Node.js 24.12.0 and 25.2.0 [S3]. TypeScript 7.0 is the native port of the compiler [S10], and its npm package declares `engines.node` of `>=16.20.0` [S16]. Neither changes the runtime choice.
+- Node.js 22.13.0 is the first 22.x release where `require()` of an ES module prints no experimental warning [S4]. A package that ships ES modules reaches CommonJS consumers cleanly from there.
+- Vite+ is a layer above the runtime and package manager, not a replacement. It reads `packageManager` and defaults to pnpm when no declaration exists [S12]. Adopting it later does not reverse this decision.
+
+The top two are Node.js with pnpm and Node.js with npm, because Bun and Deno fail the first criterion and Vite+ runs on whichever of the two is chosen.
+
+## Spike
+
+Both spikes run in temporary directories outside the repository, and no spike code is committed. Each script exits 0 when every check holds, and the negative checks pass only when the tool rejects the stale input.
+
+### Node.js with pnpm
+
+```bash
+set -euo pipefail
+# Install the pinned pnpm outside any project, so no project manifest applies to it.
+P=$(mktemp -d)
+(cd "$P" && npm install --prefix "$P" pnpm@12.26.0)
+PNPM="$P/node_modules/.bin/pnpm"
+
+# 1. Pinned pnpm and Node, installed by pnpm, recorded in the lockfile.
+W=$(mktemp -d)
+cd "$W"
+cat > package.json <<'JSON'
+{
+  "name": "spike-pnpm",
+  "version": "0.0.0",
+  "type": "module",
+  "engines": { "node": ">=22.13.0" },
+  "packageManager": "pnpm@12.26.0",
+  "devEngines": {
+    "runtime": { "name": "node", "version": "26.14.0", "onFail": "download" }
+  },
+  "devDependencies": { "typescript": "7.0.2" }
+}
+JSON
+"$PNPM" install
+"$PNPM" install --frozen-lockfile
+test "$("$PNPM" exec node -v)" = "v26.14.0"
+test "$("$PNPM" exec tsc --version)" = "Version 7.0.2"
+grep -q "runtime:26.14.0" pnpm-lock.yaml
+grep -q "specifier: 12.26.0" pnpm-lock.yaml
+"$PNPM" pack
+
+# 2. A Node pin changed without a lockfile update must fail a frozen install.
+sed -i.bak 's/"26.14.0"/"24.23.0"/' package.json
+if "$PNPM" install --frozen-lockfile; then
+  echo "frozen install accepted a stale lockfile"
+  exit 1
+fi
+
+# 3. The consumer minimum: Node 22.13.0 loads an ES module with require(), with no flag and no warning.
+M=$(mktemp -d)
+cd "$M"
+cat > package.json <<'JSON'
+{
+  "name": "spike-min-node",
+  "version": "0.0.0",
+  "devEngines": {
+    "runtime": { "name": "node", "version": "22.13.0", "onFail": "download" }
+  }
+}
+JSON
+echo 'export const ok = 1;' > m.mjs
+"$PNPM" install
+test "$("$PNPM" exec node -v)" = "v22.13.0"
+ERR=$("$PNPM" exec node -e "if (require('./m.mjs').ok !== 1) process.exit(1)" 2>&1)
+test -z "$ERR"
+```
+
+### Node.js with npm
+
+```bash
+set -euo pipefail
+# Install the pinned npm outside any project, so no project manifest applies to it.
+P=$(mktemp -d)
+(cd "$P" && npm install --prefix "$P" npm@12.2.3)
+NPM="node $P/node_modules/npm/bin/npm-cli.js"
+
+W=$(mktemp -d)
+cd "$W"
+cat > package.json <<JSON
+{
+  "name": "spike-npm",
+  "version": "0.0.0",
+  "type": "module",
+  "engines": { "node": ">=22.13.0" },
+  "devEngines": {
+    "runtime": { "name": "node", "version": "$(node -p 'process.versions.node')", "onFail": "error" },
+    "packageManager": { "name": "npm", "version": "12.2.3", "onFail": "error" }
+  },
+  "devDependencies": { "typescript": "7.0.2" }
+}
+JSON
+$NPM install
+rm -rf node_modules
+$NPM ci
+test "$($NPM exec -- tsc --version)" = "Version 7.0.2"
+$NPM pack
+
+# npm only checks the pins: a different npm is rejected, and nothing installs the pinned version.
+if npm ci 2>/dev/null && test "$(npm --version)" != "12.2.3"; then
+  echo "an npm other than the pin was accepted"
+  exit 1
+fi
+# A Node pin that differs from the running Node is rejected, not downloaded.
+sed -i.bak 's/"version": "[0-9.]*", "onFail": "error" },$/"version": "24.0.0", "onFail": "error" },/' package.json
+if $NPM ci 2>/dev/null; then
+  echo "npm accepted a Node other than the pin"
+  exit 1
+fi
+```
+
+### Results
+
+Both scripts exited 0 on 2026-12-04 on macOS with the system Node.js 26.13.0.
+
+| Observation | pnpm | npm |
+|---|---|---|
+| Install and frozen install from a lockfile | Passed | Passed with `npm install` then `npm ci` |
+| TypeScript 7.0.2 runs from the installed dependency | Passed | Passed |
+| Tarball packs | Passed | Passed |
+| The pinned Node.js runs while the system Node.js is 26.13.0 | Yes, `pnpm exec node -v` printed v26.14.0 | No, the pin is only compared with the running Node.js and a different one fails with `EBADDEVENGINES` |
+| A different package manager version | pnpm switches to the pinned version [S5] | Rejected, and nothing installs the pinned npm |
+| Pin recorded in the lockfile | Node.js `runtime:26.14.0` and pnpm `12.26.0` | Neither |
+| Stale Node.js pin against the lockfile | Frozen install fails with `ERR_PNPM_OUTDATED_LOCKFILE` | Not applicable, since the lockfile holds no Node.js pin |
+| Consumer minimum Node.js 22.13.0 loads an ES module with `require()` and prints nothing | Passed | Not repeated |
+
+Not verified:
+
+- The CI behavior of `pnpm/action-setup` and `actions/setup-node`. The record relies on their documentation [S15], and the CI Issue verifies it.
+- Windows, because the spikes ran on macOS only.
+- Vite+, Bun, and Deno were compared from documentation, and no spike ran for them.
+
+## Decision
+
+| Item | Decision |
+|---|---|
+| Runtime | Node.js |
+| Package manager | pnpm |
+| Pinning method | Exact versions in `package.json`, which every local shell and every CI job reads: `packageManager` for pnpm and `devEngines.runtime` with `onFail: download` for Node.js. pnpm installs both and records them in `pnpm-lock.yaml`, and CI runs `pnpm install --frozen-lockfile` |
+| Minimum supported Node.js for consumers | 22.13.0, declared as `"engines": { "node": ">=22.13.0" }` |
+
+Pinned values at the time of this decision:
+
+| Field | Value | Basis |
+|---|---|---|
+| `packageManager` | `pnpm@12.26.0` | Latest pnpm on npm, in the pnpm 12 line that the pnpm documentation calls current [S6] |
+| `devEngines.runtime.version` | `26.14.0` | Latest release of Node.js 26, an Active LTS line that is supported the longest [S1] |
+
+The development version and the consumer minimum are separate on purpose. The development version follows the newest Active LTS line, so it moves when a new line is promoted. The consumer minimum stays at the oldest line that still gets security fixes, and Node.js 22 reaches end of life on 2027-04-30 [S1].
+
+Why this one:
+
+- The pin works without any other tool. Corepack no longer ships with Node.js 26 [S2], and npm only checks its pins, so pnpm is the only candidate whose single manifest field installs the exact package manager and the exact Node.js.
+- A frozen install fails when the Node.js pin and the lockfile disagree, so local and CI cannot drift without a visible error.
+- Consumers install from npm and run on Node.js, so development and test on Node.js match what consumers run.
+
+Consequences:
+
+- Moving to a new Node.js or pnpm version is an edit of two fields and a lockfile update.
+- `engines.node` stays below the development version, so the later CI Issue must test the minimum version as well as the development version. This record does not assign that work.
+- Toolchain choices for lint, format, test, and build are outside this record. Vite+ remains a candidate for them, because it follows the `packageManager` field [S12].
+
+## Reversal conditions
+
+| Decision | Reverse or revisit when | Move to |
+|---|---|---|
+| pnpm as package manager | pnpm publishes no release for 180 days, or a pnpm release removes `packageManager` or `devEngines.runtime` with `onFail: download`, or the pinned pnpm fails to install on a CI runner for two consecutive weeks | npm, with the pin checks of `devEngines` and a separate Node.js installer |
+| pnpm as package manager | npm itself installs the pinned Node.js and the pinned npm from `package.json`, so the extra tool no longer buys the pin | npm |
+| Node.js as runtime | The template's consumers are mainly Bun or Deno users, and the missing Node.js APIs listed in [S13] and [S14] no longer apply to the template's code, and a spike of the same shape as above passes on that runtime | Bun or Deno |
+| Minimum Node.js 22.13.0 | Node.js 22 reaches end of life on 2027-04-30, or a dependency raises its minimum above 22.13.0 | Raise to the oldest line still supported, in a major version of the template |
+| Development Node.js 26.14.0 | A new Node.js line becomes Active LTS, or Node.js 26 leaves Active LTS on 2027-10-20 [S1] | The newest Active LTS line |
+
+Adopting Vite+ later is not a reversal.
+
+## Sources
+
+All sources were accessed on 2026-12-04.
+
+| Tag | URL | Used for |
+|---|---|---|
+| S1 | https://raw.githubusercontent.com/nodejs/Release/main/schedule.json, https://nodejs.org/en/about/previous-releases, and https://nodejs.org/dist/index.json | Release lines, Active LTS and end-of-life dates, latest Node.js 26 release |
+| S2 | https://nodejs.org/docs/latest/api/corepack.html | Corepack is distributed up to but not including Node.js 25.0.0 |
+| S3 | https://nodejs.org/docs/latest/api/typescript.html | Type stripping, stable since v24.12.0 and v25.2.0, erasable syntax only |
+| S4 | https://nodejs.org/docs/latest/api/modules.html | `require()` of ES modules, no warning since v22.13.0 |
+| S5 | https://pnpm.io/package_json | `packageManager`, `devEngines.runtime`, `onFail`, and lockfile recording |
+| S6 | https://pnpm.io/installation | pnpm 12 as the current line |
+| S8 | https://docs.npmjs.com/cli/v11/configuring-npm/package-json | `devEngines` fields and `onFail` values of npm |
+| S9 | https://docs.npmjs.com/cli/v11/commands/npm-ci | `npm ci` needs a lockfile and never writes it |
+| S10 | https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/ | TypeScript 7.0, the native port |
+| S11 | https://viteplus.dev/guide/ | What Vite+ bundles and that it manages Node.js and the package manager |
+| S12 | https://viteplus.dev/guide/package-management/package-manager-selection | Detection order of the package manager, with pnpm as the default |
+| S13 | https://bun.com/docs/runtime/nodejs-compat | Bun's Node.js API coverage against Node.js 26 |
+| S14 | https://docs.deno.com/runtime/fundamentals/node/ | Deno's Node.js and npm compatibility caveats |
+| S15 | https://github.com/pnpm/action-setup and https://github.com/actions/setup-node/blob/main/docs/advanced-usage.md | How CI installs pnpm and reads a Node.js version from `package.json` |
+| S16 | https://registry.npmjs.org/pnpm, https://registry.npmjs.org/npm, https://registry.npmjs.org/vite-plus, and https://registry.npmjs.org/typescript | Latest versions and the `engines` fields of npm 12.2.3, vite-plus 1.9.0, and typescript 7.0.2 |
+
+Versions named in this record, each checked with `npm view <package>@<version> version` on 2026-12-04: `node@26.14.0`, `node@24.23.0`, `node@22.13.0`, `pnpm@12.26.0`, `npm@12.2.3`, `typescript@7.0.2`, `vite-plus@1.9.0`, `bun@1.4.5`, `deno@2.9.6`.
