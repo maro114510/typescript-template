@@ -275,7 +275,8 @@ import { expectTypeOf, test } from "vitest";
 import { greet } from "./greet.ts";
 test("greet returns a Greeting", () => { expectTypeOf(greet).returns.toHaveProperty("text"); });
 TS
-pnpm exec vitest run --typecheck > /dev/null
+OUT=$(pnpm exec vitest run --typecheck 2>&1)
+case "$OUT" in *"experimental feature"*) echo "type-level tests ran, and Vitest calls the mode experimental" ;; *) echo "expected the experimental notice: $OUT"; exit 1 ;; esac
 rm src/greet.test-d.ts
 
 echo "installed packages: $(ls node_modules/.pnpm | wc -l | tr -d ' ')"
@@ -388,6 +389,7 @@ grep -Eq "oxlint +v1.96.0" vp-version.txt
 grep -Eq "oxfmt +v0.81.0" vp-version.txt
 grep -Eq "vitest +v5.1.2" vp-version.txt
 grep -Eq "tsdown +v0.23.8" vp-version.txt
+grep -Eq "tsrs +v7.1.0-beta" vp-version.txt
 pnpm exec vp fmt . > /dev/null # the sample is written once and formatted by the tool under test
 git add -A
 git commit -qm "chore: add the sample" # no hook is enabled yet
@@ -578,7 +580,7 @@ cd eslint-ts7
 test "$(pnpm exec tsc --version)" = "Version 7.0.2"
 pnpm exec tsc -p tsconfig.json # the compiler accepts the floating promise
 if OUT=$(pnpm exec eslint 2>&1); then echo "ESLint ran on TypeScript 7 alone"; exit 1; fi
-case "$OUT" in *"no-floating-promises"*) echo "unexpected: the rule ran on TypeScript 7 alone"; exit 1 ;; *) echo "ESLint with typescript-eslint cannot run its type-aware rules on TypeScript 7 alone" ;; esac
+case "$OUT" in *"typescript-eslint does not support TS 7.0"*) echo "ESLint with typescript-eslint cannot run its type-aware rules on TypeScript 7 alone" ;; *) echo "unexpected ESLint error: $OUT"; exit 1 ;; esac
 cd ../eslint-alias
 test "$(pnpm exec tsc --version)" = "Version 7.0.2"
 test "$(pnpm exec tsc6 --version)" = "Version 6.0.3"
