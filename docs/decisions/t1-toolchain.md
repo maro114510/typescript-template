@@ -1,0 +1,775 @@
+# T1: One tool per quality duty
+
+Status: decided on 2026-12-06.
+
+Every external claim below carries a source tag such as [S1]. The Sources section maps each tag to a URL and the date it was accessed. The runtime, package manager, and Node.js versions come from [docs/decisions/t1-runtime.md](t1-runtime.md), tagged [T1]. The compiler and its settings come from [docs/decisions/t1-typescript.md](t1-typescript.md), tagged [T2]. Tool versions were checked against the npm registry on 2026-12-06 [S18].
+
+## Candidates
+
+### Shapes
+
+| Shape | Format | Lint | How it is run |
+|---|---|---|---|
+| Integrated: Vite+ | Oxfmt | Oxlint | One `vite-plus` package and its `vp` command, which also runs Vitest, tsdown, and the commit hooks [S1] |
+| Separate: Oxc tools used directly | Oxfmt | Oxlint with the `oxlint-tsgolint` backend | Each tool is its own package with its own command and configuration |
+| Separate: Biome | Biome | Biome | One `@biomejs/biome` package for both duties |
+| Separate: ESLint | Prettier | ESLint with typescript-eslint | Three packages, and the compiler API of TypeScript 6 [T2] |
+
+### Tools per duty
+
+| Duty | Candidates, with the version checked |
+|---|---|
+| Format | Oxfmt 0.81.0, Prettier 3.10.2, Biome 2.6.10 |
+| Lint | Oxlint 1.96.0 with oxlint-tsgolint 7.0.2009, Biome 2.6.10, ESLint 10.16.0 with typescript-eslint 8.74.0 |
+| Type check | `tsc` from typescript 7.0.2. The Issue fixes it. Oxlint can also report type errors through `typeCheck`, and Vite+ turns that on by default in its scaffolds [S2] |
+| Test | Vitest 5.1.2, `node:test` of Node.js 26.13.0 |
+| Coverage | `@vitest/coverage-v8` 5.1.2, `@vitest/coverage-istanbul` 5.1.2, the coverage of `node:test` |
+| Dead code | Knip 6.52.0, ts-prune 0.10.3 |
+| Build | `tsc` with a build configuration, tsdown 0.23.8 through `vp pack` |
+| Pre-commit hook | Lefthook 2.3.1, Husky 9.1.7, the hooks of Vite+ |
+| PR title check | commitlint 21.3.0 with `@commitlint/config-conventional`, the `amannn/action-semantic-pull-request` action |
+
+The top two shapes are Vite+ and the Oxc tools used directly. Both reach every check below with TypeScript 7.0.2 and no 6 alias. Biome and ESLint are screened by the third spike, and each loses on a measured criterion.
+
+## Comparison
+
+The criteria come from the Issue and from the Epic: one tool per duty, the official compiler as an independent gate, TypeScript 7 without a workaround, type-aware lint, and a gate that a fixture can prove by a non-zero exit.
+
+### Shapes
+
+| Criterion | Vite+ | Oxc tools directly | Biome | ESLint with Prettier |
+|---|---|---|---|---|
+| Runs on TypeScript 7.0.2 with no 6 alias | Yes. The spike passes | Yes. The spike passes | Yes. The default rules run beside `tsc` 7.0.2 | No. typescript-eslint 8.74.0 declares the peer range `>=4.8.4 <6.1.0` [S18]. The spike shows ESLint cannot run the type-aware rules on 7.0.2 alone, and runs them with `typescript` aliased to `@typescript/typescript6` |
+| Reports a floating promise that `tsc` accepts | Yes, through `typescript/no-floating-promises` | Yes, through the same rule | Only when the nursery rule `noFloatingPromises` is switched on. Biome calls the group experimental, and the rule defaults to information severity [S9] | Yes, with the alias |
+| Official compiler stays the only type reporter | Yes, when `lint.options.typeCheck` stays off. The tsrs type check is a second reporter otherwise [S2] | Yes, when `typeCheck` stays off [S6] | Yes | Yes |
+| Packages after `pnpm install` in the spike | 179 | 150 | Not measured | Not measured |
+| Tests import from | `vite-plus/test` [S3] | `vitest` | `vitest` | `vitest` |
+| Where its tools are configured | The `lint`, `fmt`, `test`, `pack`, and `staged` blocks of `vite.config.ts` [S1] | One file per tool | `biome.json` | One file per tool |
+| Pins | One `vite-plus` version sets vite, rolldown, vitest, oxfmt, oxlint, tsrs, and tsdown together | One exact pin per tool, and the `oxlint` peer range ties `oxlint-tsgolint` to `>=7.0.2008` [S18] | One | Several, plus the alias pair |
+| Type-aware backend | tsrs 7.1.0-beta [S6], printed by `vp --version` | tsgolint 7.0.2009 [S18] | Biome's own inference, behind the nursery group [S9] | The compiler API of TypeScript 6 |
+| Build through the shape | `vp pack` runs tsdown [S4]. With TypeScript 7.0.2 it warns that the declaration generator is deprecated | `tsc` | `tsc` | `tsc` |
+| Duties the shape leaves to other tools | Type check, coverage provider, dead code, PR title check | Every duty has its own tool | Format and lint are one tool, and the rest are separate | Same as the second shape |
+
+### Duties
+
+| Duty | Chosen | Why it beats the others |
+|---|---|---|
+| Format | Oxfmt | On the file types the template holds, Oxfmt and Prettier produce identical output in the spike. Oxfmt claims about 99% agreement with Prettier on its conformance suite and builds in import sorting and `package.json` field sorting [S8]. Biome is a second formatter next to a linter that Oxlint already provides |
+| Lint | Oxlint with oxlint-tsgolint | It is the only candidate with stable type-aware rules and no alias. Oxlint supports 60 of the 62 type-aware rules of typescript-eslint [S6]. Biome gates its floating-promise rule behind the nursery group [S9]. ESLint needs the alias because of the peer range |
+| Type check | `tsc` | Fixed by the Issue and by [T2] |
+| Test | Vitest | It runs TypeScript directly, gates coverage, and checks types with `vitest run --typecheck`, a mode that Vitest calls experimental. The `node:test` runner is stable, and its coverage is Stability 1, experimental [S11] |
+| Coverage | `@vitest/coverage-v8` | The V8 provider is the default of Vitest [S10] and gates thresholds in the spike. The `node:test` coverage is experimental [S11] |
+| Dead code | Knip | It finds unused files, exports, and dependencies [S12], and the spike gates all three. ts-prune has had no release since 2022-05-22 [S18] |
+| Build | `tsc` | [T2] already spikes it with the chosen settings, and it needs no extra package. tsdown needs the `typescript` package for declaration files [S17], and on TypeScript 7.0.2 its declaration generator warns of its deprecation in the spike |
+| Pre-commit hook | Lefthook | Installing writes no hook once pnpm denies its install script, so the hook stays opt-in. It passes staged files to a command. Husky installs through a `prepare` script [S16], which runs on every install. The hooks of Vite+ [S5] belong to the shape not chosen |
+| PR title check | commitlint | It reads a title from standard input [S14], so a gate test runs it locally with a fixture. The action runs only on GitHub and needs a pinned version and a token with `pull-requests: read` [S15] |
+
+Findings that drive the decision:
+
+- Vite+ covers five duties: format, lint, test, build, and hooks. The other four stay with separate tools in both shapes, so the shape does not reduce the number of tools below the number of duties.
+- The one thing Vite+ buys is one pin and one configuration file. The cost is that every test imports from `vite-plus/test` [S3], that its `test` and `build` commands are built in and run instead of a script of the same name [S3], and that its type-aware backend and its declaration path are the two parts the spike shows as beta and deprecated.
+- Oxlint documents type-aware linting as outside its semantic versioning, so an upgrade can change type-aware results [S7]. The separate shape pins `oxlint` and `oxlint-tsgolint` exactly, and a reviewed change moves them.
+- Oxfmt is below 1.0 and releases weekly, with 0.81.0 on 2026-11-30 [S18]. Its output can change on any upgrade, and the exact pin makes that a reviewed change.
+- `tsc` 7.0.2 and Oxlint's `--type-aware` run side by side. Neither needs the compiler API, so [T2]'s alias stays unneeded.
+- A decorator passes `tsc` and fails `node --check` under Node.js type stripping, as [T2] requires a gate to catch. The spike shows both.
+- pnpm 12 fails an install that reaches a dependency with an unreviewed install script [S13]. Lefthook has one, so the template must rule on it.
+
+## Spike
+
+The scripts run in temporary directories outside the repository, and no spike code is committed. Each script exits 0 when every check holds. A negative check passes only when the tool rejects the fixture with a non-zero exit and the expected text. Every script sets `minimumReleaseAge` to 0 in its own `pnpm-workspace.yaml`, so a version published within the last day installs. `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_SYSTEM` point to `/dev/null`, so no personal Git setting changes a result.
+
+### Separate tools, the Oxc tools used directly
+
+```bash
+set -euo pipefail
+# Needs pnpm, git, and Node.js 26.13.0 or later on PATH, and network access to the npm registry.
+
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
+ROOT=$(mktemp -d)
+cd "$ROOT"
+git init -q
+git config user.email spike@example.com
+git config user.name spike
+printf 'node_modules\ndist\ncoverage\n' > .gitignore
+
+# 1. The sample project: one tool per duty, every version pinned exactly, the compiler from t1-typescript.md.
+cat > package.json <<'JSON'
+{
+  "name": "spike-separate",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=26.13.0" },
+  "scripts": {
+    "format": "oxfmt --check",
+    "lint": "oxlint",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "coverage": "vitest run --coverage --coverage.include=src/**/*.ts --coverage.thresholds.lines=100 --coverage.thresholds.functions=100 --coverage.thresholds.branches=100 --coverage.thresholds.statements=100",
+    "dead-code": "knip",
+    "build": "tsc -p tsconfig.build.json",
+    "hooks:install": "lefthook install",
+    "pr-title": "commitlint"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "@types/node": "26.6.11",
+    "@vitest/coverage-v8": "5.1.2",
+    "knip": "6.52.0",
+    "lefthook": "2.3.1",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}
+JSON
+# Spike only: skip the release-age wait for fresh versions. Deny the lefthook install script, so that installing never writes a hook.
+cat > pnpm-workspace.yaml <<'YAML'
+minimumReleaseAge: 0
+allowBuilds:
+  lefthook: false
+YAML
+cat > tsconfig.json <<'JSON'
+{
+  "compilerOptions": {
+    "target": "es2025", "lib": ["es2025"], "module": "nodenext", "types": ["node"],
+    "rewriteRelativeImportExtensions": true, "erasableSyntaxOnly": true, "verbatimModuleSyntax": true,
+    "strict": true, "noUncheckedIndexedAccess": true, "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true, "noImplicitReturns": true, "noFallthroughCasesInSwitch": true,
+    "noUncheckedSideEffectImports": true, "noUnusedLocals": false, "noUnusedParameters": false,
+    "noPropertyAccessFromIndexSignature": false, "skipLibCheck": false, "noEmit": true
+  },
+  "include": ["src"]
+}
+JSON
+cat > tsconfig.build.json <<'JSON'
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "noEmit": false, "rootDir": "./src", "outDir": "./dist", "declaration": true },
+  "exclude": ["src/**/*.test.ts"]
+}
+JSON
+echo '{ "options": { "typeAware": true }, "rules": { "typescript/no-floating-promises": "error" } }' > .oxlintrc.json
+echo '{ "entry": ["src/index.ts"], "project": ["src/**/*.ts"] }' > knip.json
+echo 'export default { extends: ["@commitlint/config-conventional"] };' > commitlint.config.js
+cat > lefthook.yml <<'YAML'
+pre-commit:
+  commands:
+    format:
+      glob: "*.{ts,json,md,yml}"
+      run: pnpm exec oxfmt --check {staged_files}
+YAML
+mkdir src
+cat > src/greet.ts <<'TS'
+export type Greeting = { readonly text: string; readonly name?: string };
+export function greet(name: string): Greeting {
+  return { text: `Hello, ${name}` };
+}
+TS
+cat > src/index.ts <<'TS'
+import { greet, type Greeting } from "./greet.ts";
+export { greet };
+export type { Greeting };
+TS
+cat > src/greet.test.ts <<'TS'
+import { expect, test } from "vitest";
+import { greet } from "./greet.ts";
+
+test("greet puts the name in the text", () => {
+  expect(greet("Ada").text).toBe("Hello, Ada");
+});
+TS
+
+pnpm install
+test -z "$(git config core.hooksPath)"
+test ! -e .git/hooks/pre-commit # installing wrote no hook
+pnpm exec oxfmt . # the sample is written once and formatted by the tool under test
+test "$(pnpm exec tsc --version)" = "Version 7.0.2"
+git add -A
+git commit -qm "chore: add the sample" # no hook is installed yet
+
+fails() { # name, expected text in the output, command...
+  local name=$1 expect=$2
+  shift 2
+  if OUT=$("$@" 2>&1); then echo "$name: accepted its violation"; exit 1; fi
+  case "$OUT" in *"$expect"*) echo "rejected $name" ;; *) echo "$name: wrong error: $OUT"; exit 1 ;; esac
+}
+
+# 2. Every gate passes on the clean sample.
+for gate in format lint typecheck test coverage dead-code build; do
+  pnpm run -s "$gate" > /dev/null 2>&1 || { echo "$gate failed on the clean sample"; pnpm run -s "$gate"; exit 1; }
+  echo "passed $gate"
+done
+
+# 3. Every gate rejects its own class of defect, and the others stay quiet about it.
+printf 'export const   misformatted=1\n' > src/fmt.ts
+fails "format" "Format issues" pnpm run -s format
+pnpm run -s typecheck > /dev/null
+rm src/fmt.ts
+
+printf 'export const wrongType: string = 1;\n' > src/types.ts
+fails "type check" "TS2322" pnpm run -s typecheck
+pnpm run -s lint > /dev/null # the linter reports no type error, so no second reporter exists
+rm src/types.ts
+
+printf 'export async function f(): Promise<number> { return 1; }\nexport function g(): void { f(); }\n' > src/floating.ts
+pnpm run -s typecheck > /dev/null # the compiler accepts it
+fails "type-aware lint" "no-floating-promises" pnpm run -s lint
+rm src/floating.ts
+
+cat > src/failing.test.ts <<'TS'
+import { expect, test } from "vitest";
+test("fails", () => { expect(1).toBe(2); });
+TS
+fails "test" "failed" pnpm run -s test
+rm src/failing.test.ts
+
+printf 'export function untested(): number { return 1; }\n' > src/untested.ts
+printf 'import { untested } from "./untested.ts";\nexport const u = untested;\n' >> src/index.ts
+fails "coverage threshold" "does not meet global threshold" pnpm run -s coverage
+git checkout -q src/index.ts
+rm src/untested.ts
+
+printf 'export const unusedExport = 1;\n' > src/dead.ts
+fails "dead code" "src/dead.ts" pnpm run -s dead-code
+rm src/dead.ts
+
+# 4. The build output runs on Node.js, and the source runs through type stripping.
+test "$(node -e 'import("./dist/index.js").then((m) => console.log(m.greet("x").text))')" = "Hello, x"
+test "$(node -e 'import("./src/index.ts").then((m) => console.log(m.greet("x").text))')" = "Hello, x"
+test -f dist/index.d.ts
+
+# 5. A decorator passes the compiler, and Node.js type stripping rejects the file.
+printf 'function d(_t: unknown, _c: ClassDecoratorContext) {}\n@d export class C {}\n' > src/dec.ts
+pnpm run -s typecheck > /dev/null
+fails "decorator through node --check" "SyntaxError" node --check src/dec.ts
+node --check src/greet.ts
+rm src/dec.ts
+
+# 6. PR title check: Conventional Commits titles pass, others fail.
+echo "feat(core): add a greeting" | pnpm run -s pr-title > /dev/null
+echo "fix: handle an empty name" | pnpm run -s pr-title > /dev/null
+fails "title without a type" "type may not be empty" sh -c 'echo "Add a greeting" | pnpm run -s pr-title'
+fails "title with an unknown type" "type must be one of" sh -c 'echo "wip: add a greeting" | pnpm run -s pr-title'
+
+# 7. The pre-commit hook is opt-in: a misformatted commit passes before the explicit install and fails after it.
+printf 'export const   late=1\n' > src/late.ts
+git add src/late.ts
+git commit -qm "chore: commit before the hook exists"
+git reset -q --soft HEAD~1
+pnpm run -s hooks:install > /dev/null
+test -e .git/hooks/pre-commit
+if OUT=$(pnpm exec git commit -qm "chore: commit through the hook" 2>&1); then echo "the hook accepted a misformatted file"; exit 1; fi
+case "$OUT" in *"Format issues"*) echo "the hook rejected the misformatted file" ;; *) echo "wrong hook error: $OUT"; exit 1 ;; esac
+pnpm exec oxfmt src/late.ts
+git add src/late.ts
+pnpm exec git commit -qm "chore: commit through the hook"
+echo "the hook accepted the formatted file"
+
+# 8. Type-level tests run through the same compiler.
+cat > src/greet.test-d.ts <<'TS'
+import { expectTypeOf, test } from "vitest";
+import { greet } from "./greet.ts";
+test("greet returns a Greeting", () => { expectTypeOf(greet).returns.toHaveProperty("text"); });
+TS
+pnpm exec vitest run --typecheck > /dev/null
+rm src/greet.test-d.ts
+
+echo "installed packages: $(ls node_modules/.pnpm | wc -l | tr -d ' ')"
+echo "all checks passed"
+```
+
+### Integrated, Vite+
+
+```bash
+set -euo pipefail
+# Needs pnpm, git, and Node.js 26.13.0 or later on PATH, and network access to the npm registry.
+
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
+ROOT=$(mktemp -d)
+cd "$ROOT"
+git init -q
+git config user.email spike@example.com
+git config user.name spike
+printf 'node_modules\ndist\ncoverage\n' > .gitignore
+
+# 1. The sample project: the integrated toolchain, with the compiler from t1-typescript.md kept as its own gate.
+cat > package.json <<'JSON'
+{
+  "name": "spike-viteplus",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=26.13.0" },
+  "scripts": {
+    "format": "vp fmt --check",
+    "lint": "vp lint",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vp test run",
+    "coverage": "vp test run --coverage",
+    "dead-code": "knip",
+    "build": "vp pack",
+    "pr-title": "commitlint"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "@types/node": "26.6.11",
+    "@vitest/coverage-v8": "5.1.2",
+    "knip": "6.52.0",
+    "typescript": "7.0.2",
+    "vite-plus": "1.9.0"
+  }
+}
+JSON
+printf 'minimumReleaseAge: 0\n' > pnpm-workspace.yaml # Spike only: skip the release-age wait for fresh versions.
+cat > tsconfig.json <<'JSON'
+{
+  "compilerOptions": {
+    "target": "es2025", "lib": ["es2025"], "module": "nodenext", "types": ["node"],
+    "rewriteRelativeImportExtensions": true, "erasableSyntaxOnly": true, "verbatimModuleSyntax": true,
+    "strict": true, "noUncheckedIndexedAccess": true, "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true, "noImplicitReturns": true, "noFallthroughCasesInSwitch": true,
+    "noUncheckedSideEffectImports": true, "noUnusedLocals": false, "noUnusedParameters": false,
+    "noPropertyAccessFromIndexSignature": false, "skipLibCheck": false, "noEmit": true
+  },
+  "include": ["src"]
+}
+JSON
+cat > vite.config.ts <<'TS'
+import { defineConfig } from "vite-plus";
+
+export default defineConfig({
+  // typeCheck stays off: the official compiler is the only type reporter.
+  lint: { options: { typeAware: true, typeCheck: false }, rules: { "typescript/no-floating-promises": "error" } },
+  test: {
+    include: ["src/**/*.test.ts"],
+    coverage: {
+      include: ["src/**/*.ts"],
+      thresholds: { lines: 100, functions: 100, branches: 100, statements: 100 },
+    },
+  },
+  pack: { entry: ["src/index.ts"], dts: true, format: ["esm"] },
+  staged: { "*.{ts,json}": "vp fmt --check" },
+});
+TS
+echo '{ "entry": ["src/index.ts"], "project": ["src/**/*.ts"] }' > knip.json
+echo 'export default { extends: ["@commitlint/config-conventional"] };' > commitlint.config.js
+mkdir src .vite-hooks
+printf 'vp staged\n' > .vite-hooks/pre-commit
+cat > src/greet.ts <<'TS'
+export type Greeting = { readonly text: string; readonly name?: string };
+export function greet(name: string): Greeting {
+  return { text: `Hello, ${name}` };
+}
+TS
+cat > src/index.ts <<'TS'
+import { greet, type Greeting } from "./greet.ts";
+export { greet };
+export type { Greeting };
+TS
+cat > src/greet.test.ts <<'TS'
+import { expect, test } from "vite-plus/test";
+import { greet } from "./greet.ts";
+
+test("greet puts the name in the text", () => {
+  expect(greet("Ada").text).toBe("Hello, Ada");
+});
+TS
+
+pnpm install
+test -z "$(git config core.hooksPath)" # installing wrote no hook
+test "$(pnpm exec tsc --version)" = "Version 7.0.2"
+pnpm exec vp --version | tee vp-version.txt
+grep -Eq "oxlint +v1.96.0" vp-version.txt
+grep -Eq "oxfmt +v0.81.0" vp-version.txt
+grep -Eq "vitest +v5.1.2" vp-version.txt
+grep -Eq "tsdown +v0.23.8" vp-version.txt
+pnpm exec vp fmt . > /dev/null # the sample is written once and formatted by the tool under test
+git add -A
+git commit -qm "chore: add the sample" # no hook is enabled yet
+
+fails() { # name, expected text in the output, command...
+  local name=$1 expect=$2
+  shift 2
+  if OUT=$("$@" 2>&1); then echo "$name: accepted its violation"; exit 1; fi
+  case "$OUT" in *"$expect"*) echo "rejected $name" ;; *) echo "$name: wrong error: $OUT"; exit 1 ;; esac
+}
+
+# 2. Every gate passes on the clean sample, and so does the combined command with the compiler left to tsc.
+for gate in format lint typecheck test coverage dead-code build; do
+  pnpm run -s "$gate" > /dev/null 2>&1 || { echo "$gate failed on the clean sample"; pnpm run -s "$gate"; exit 1; }
+  echo "passed $gate"
+done
+pnpm exec vp check > /dev/null
+
+# 3. Every gate rejects its own class of defect, and the others stay quiet about it.
+printf 'export const   misformatted=1\n' > src/fmt.ts
+fails "format" "Format issues" pnpm run -s format
+fails "vp check on a format error" "Formatting issues" pnpm exec vp check
+rm src/fmt.ts
+
+printf 'export const wrongType: string = 1;\n' > src/types.ts
+fails "type check" "TS2322" pnpm run -s typecheck
+pnpm run -s lint > /dev/null # vp lint reports no type error while typeCheck is off
+pnpm exec vp check > /dev/null
+rm src/types.ts
+
+printf 'export async function f(): Promise<number> { return 1; }\nexport function g(): void { f(); }\n' > src/floating.ts
+pnpm run -s typecheck > /dev/null # the compiler accepts it
+fails "type-aware lint" "no-floating-promises" pnpm run -s lint
+rm src/floating.ts
+
+cat > src/failing.test.ts <<'TS'
+import { expect, test } from "vite-plus/test";
+test("fails", () => { expect(1).toBe(2); });
+TS
+fails "test" "failed" pnpm run -s test
+rm src/failing.test.ts
+
+printf 'export function untested(): number { return 1; }\n' > src/untested.ts
+printf 'import { untested } from "./untested.ts";\nexport const u = untested;\n' >> src/index.ts
+fails "coverage threshold" "does not meet global threshold" pnpm run -s coverage
+git checkout -q src/index.ts
+rm src/untested.ts
+
+printf 'export const unusedExport = 1;\n' > src/dead.ts
+fails "dead code" "src/dead.ts" pnpm run -s dead-code
+rm src/dead.ts
+
+# 4. The build output runs on Node.js. The declaration generator on TypeScript 7.0 is reported as deprecated.
+OUT=$(pnpm run -s build 2>&1)
+case "$OUT" in *"generator on TypeScript 7.0 is deprecated"*) echo "vp pack warns about the TypeScript 7.0 declaration generator" ;; *) echo "expected the deprecation warning: $OUT"; exit 1 ;; esac
+test "$(node -e 'import("./dist/index.mjs").then((m) => console.log(m.greet("x").text))')" = "Hello, x"
+test -f dist/index.d.mts
+
+# 5. A decorator passes the compiler, and Node.js type stripping rejects the file.
+printf 'function d(_t: unknown, _c: ClassDecoratorContext) {}\n@d export class C {}\n' > src/dec.ts
+pnpm run -s typecheck > /dev/null
+fails "decorator through node --check" "SyntaxError" node --check src/dec.ts
+rm src/dec.ts
+
+# 6. PR title check: Conventional Commits titles pass, others fail.
+echo "feat(core): add a greeting" | pnpm run -s pr-title > /dev/null
+fails "title without a type" "type may not be empty" sh -c 'echo "Add a greeting" | pnpm run -s pr-title'
+fails "title with an unknown type" "type must be one of" sh -c 'echo "wip: add a greeting" | pnpm run -s pr-title'
+
+# 7. The pre-commit hook is opt-in: a misformatted commit passes before the explicit enable and fails after it.
+printf 'export const   late=1\n' > src/late.ts
+git add src/late.ts
+git commit -qm "chore: commit before the hook exists"
+git reset -q --soft HEAD~1
+pnpm exec vp hooks enable > /dev/null
+test "$(git config core.hooksPath)" = ".vite-hooks/_"
+if OUT=$(pnpm exec git commit -qm "chore: commit through the hook" 2>&1); then echo "the hook accepted a misformatted file"; exit 1; fi
+case "$OUT" in *"Format issues"*) echo "the hook rejected the misformatted file" ;; *) echo "wrong hook error: $OUT"; exit 1 ;; esac
+pnpm exec vp fmt src/late.ts > /dev/null
+git add src/late.ts
+pnpm exec git commit -qm "chore: commit through the hook"
+echo "the hook accepted the formatted file"
+
+echo "installed packages: $(ls node_modules/.pnpm | wc -l | tr -d ' ')"
+echo "all checks passed"
+```
+
+### Screening of the other shapes
+
+```bash
+set -euo pipefail
+# Needs pnpm and Node.js 26.13.0 or later on PATH, and network access to the npm registry.
+
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
+ROOT=$(mktemp -d)
+cd "$ROOT"
+printf 'minimumReleaseAge: 0\n' > pnpm-workspace.yaml # Spike only: skip the release-age wait for fresh versions.
+
+fails() { # name, expected text in the output, command...
+  local name=$1 expect=$2
+  shift 2
+  if OUT=$("$@" 2>&1); then echo "$name: accepted its violation"; exit 1; fi
+  case "$OUT" in *"$expect"*) echo "rejected $name" ;; *) echo "$name: wrong error: $OUT"; exit 1 ;; esac
+}
+
+# The sample from t1-typescript.md and the strict configuration, plus a floating promise that the compiler accepts.
+sample() { # directory
+  mkdir -p "$1/src"
+  cat > "$1/tsconfig.json" <<'JSON'
+{
+  "compilerOptions": {
+    "target": "es2025", "lib": ["es2025"], "module": "nodenext", "types": ["node"],
+    "rewriteRelativeImportExtensions": true, "erasableSyntaxOnly": true, "verbatimModuleSyntax": true,
+    "strict": true, "noUncheckedIndexedAccess": true, "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true, "noImplicitReturns": true, "noFallthroughCasesInSwitch": true,
+    "noUncheckedSideEffectImports": true, "noUnusedLocals": false, "noUnusedParameters": false,
+    "noPropertyAccessFromIndexSignature": false, "skipLibCheck": false, "noEmit": true
+  },
+  "include": ["src"]
+}
+JSON
+  printf 'export async function f(): Promise<number> {\n  return 1;\n}\nexport function g(): void {\n  f();\n}\n' > "$1/src/floating.ts"
+}
+
+# 1. Formatter: Oxfmt and Prettier produce the same files for the file types the template holds.
+mkdir fmt
+cd fmt
+cat > package.json <<'JSON'
+{ "name": "fmt", "version": "0.0.0", "private": true, "devDependencies": { "oxfmt": "0.81.0", "prettier": "3.10.2" } }
+JSON
+pnpm install
+mkdir -p in/.github/workflows in/src
+cat > in/src/a.ts <<'TS'
+import {b,type C} from "./b.ts"
+export const x={a:1,b:[1,2,3],c:"str"}
+export function f(a:number,b:string):Promise<{ok:boolean}>{ if(a>1){return Promise.resolve({ok:true})}
+ return Promise.resolve({ok:false}) }
+export type T = {readonly a:string;b?:number}
+TS
+cat > in/.github/workflows/ci.yml <<'YAML'
+name:   CI
+on:
+  pull_request:
+  push: {branches: [main]}
+jobs:
+    check:
+      runs-on: ubuntu-latest
+      steps:
+        - uses: actions/checkout@v6
+        - run: |
+            echo   hi
+YAML
+printf '# Title\n\n*  item one\n*  item two\n\n| a | b |\n|--|--|\n| 1 | 2222 |\n' > in/README.md
+printf '{"a":1,"b":[1,2,3],\n"c":{"d":null}}\n' > in/tsconfig.json
+cp -R in out-oxfmt
+cp -R in out-prettier
+(cd out-oxfmt && ../node_modules/.bin/oxfmt . > /dev/null)
+(cd out-prettier && ../node_modules/.bin/prettier --write . > /dev/null)
+! diff -rq in out-oxfmt > /dev/null # both tools rewrote the input
+! diff -rq in out-prettier > /dev/null
+diff -r out-oxfmt out-prettier
+echo "Oxfmt and Prettier output is identical on ts, yml, md, and json"
+cd "$ROOT"
+
+# 2. Linter: ESLint with typescript-eslint, on TypeScript 7 alone and with the 6 alias.
+mkdir eslint-ts7 eslint-alias
+for d in eslint-ts7 eslint-alias; do
+  sample "$d"
+  cat > "$d/eslint.config.js" <<'JS'
+import tseslint from "typescript-eslint";
+export default [
+  ...tseslint.configs.recommendedTypeChecked.map((c) => ({ ...c, files: ["src/**/*.ts"] })),
+  { files: ["src/**/*.ts"], languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } } },
+];
+JS
+done
+cat > eslint-ts7/package.json <<'JSON'
+{ "name": "eslint-ts7", "version": "0.0.0", "private": true, "type": "module",
+  "devDependencies": { "@types/node": "26.6.11", "eslint": "10.16.0", "typescript": "7.0.2", "typescript-eslint": "8.74.0" } }
+JSON
+cat > eslint-alias/package.json <<'JSON'
+{ "name": "eslint-alias", "version": "0.0.0", "private": true, "type": "module",
+  "devDependencies": { "@typescript/native": "npm:typescript@7.0.2", "@types/node": "26.6.11", "eslint": "10.16.0", "typescript": "npm:@typescript/typescript6@6.0.2", "typescript-eslint": "8.74.0" } }
+JSON
+(cd eslint-ts7 && pnpm install > /dev/null)
+(cd eslint-alias && pnpm install > /dev/null)
+cd eslint-ts7
+test "$(pnpm exec tsc --version)" = "Version 7.0.2"
+pnpm exec tsc -p tsconfig.json # the compiler accepts the floating promise
+if OUT=$(pnpm exec eslint 2>&1); then echo "ESLint ran on TypeScript 7 alone"; exit 1; fi
+case "$OUT" in *"no-floating-promises"*) echo "unexpected: the rule ran on TypeScript 7 alone"; exit 1 ;; *) echo "ESLint with typescript-eslint cannot run its type-aware rules on TypeScript 7 alone" ;; esac
+cd ../eslint-alias
+test "$(pnpm exec tsc --version)" = "Version 7.0.2"
+test "$(pnpm exec tsc6 --version)" = "Version 6.0.3"
+fails "type-aware lint through the 6 alias" "no-floating-promises" pnpm exec eslint
+cd "$ROOT"
+
+# 3. Linter: Biome reports the floating promise only when its nursery rule is switched on.
+mkdir biome
+cd biome
+sample .
+cat > package.json <<'JSON'
+{ "name": "biome", "version": "0.0.0", "private": true, "type": "module", "devDependencies": { "@biomejs/biome": "2.6.10", "@types/node": "26.6.11", "typescript": "7.0.2" } }
+JSON
+pnpm install > /dev/null
+echo '{ "linter": { "enabled": true } }' > biome.json
+pnpm exec tsc -p tsconfig.json
+pnpm exec biome lint src > /dev/null # the default rules accept the floating promise
+echo '{ "linter": { "enabled": true, "rules": { "nursery": { "noFloatingPromises": "error" } } } }' > biome.json
+fails "Biome with the nursery rule" "noFloatingPromises" pnpm exec biome lint src
+EXPLAIN=$(pnpm exec biome explain noFloatingPromises)
+case "$EXPLAIN" in *"Default severity: info"*) ;; *) echo "unexpected default severity: $EXPLAIN"; exit 1 ;; esac
+cd "$ROOT"
+
+# 4. Test runner and coverage: node:test runs the source through type stripping and gates coverage, still behind an experimental flag.
+mkdir nodetest
+cd nodetest
+echo '{ "type": "module" }' > package.json
+mkdir src
+printf 'export function greet(name: string): string {\n  return `Hello, ${name}`;\n}\nexport function unused(): number {\n  return 1;\n}\n' > src/greet.ts
+cat > src/greet.test.ts <<'TS'
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { greet } from "./greet.ts";
+test("greet puts the name in the text", () => {
+  assert.equal(greet("Ada"), "Hello, Ada");
+});
+TS
+COV="--experimental-test-coverage --test-coverage-include=src/**/*.ts --test-coverage-exclude=src/**/*.test.ts"
+node --test src/greet.test.ts > /dev/null
+node --test $COV --test-coverage-functions=50 src/greet.test.ts > /dev/null
+fails "node:test function coverage" "function coverage" node --test $COV --test-coverage-functions=100 src/greet.test.ts
+HELP=$(node --help)
+case "$HELP" in *"--experimental-test-coverage"*) ;; *) exit 1 ;; esac
+
+echo "all checks passed"
+```
+
+### Results
+
+All three scripts exited 0 on 2026-12-06 on macOS arm64 with Node.js 26.13.0, the consumer minimum from [T1], and pnpm 12.17.0 from `PATH`.
+
+| Observation | Separate tools | Vite+ |
+|---|---|---|
+| Every gate passes on the clean sample with `typescript` 7.0.2 and no alias | Passed | Passed |
+| Format rejects a misformatted file | Passed | Passed |
+| `tsc` rejects a type error while the linter stays quiet about it | Passed | Passed, with `typeCheck` off |
+| Type-aware lint rejects a floating promise that `tsc` accepts | Passed | Passed |
+| A failing test is rejected | Passed | Passed |
+| A coverage threshold rejects an untested function | Passed | Passed |
+| Dead code rejects an unused file | Passed | Passed |
+| Build output runs on Node.js | `tsc` output runs, and the source runs through type stripping | `vp pack` output runs, and prints a deprecation warning for the declaration generator on TypeScript 7.0 |
+| A decorator passes `tsc` and fails `node --check` | Passed | Passed |
+| A Conventional Commits title passes and two others fail | Passed | Passed |
+| Installing writes no hook, and one explicit command enables it | `lefthook install`, with the install script denied | `vp hooks enable` |
+| A misformatted commit passes before the hook and fails after it | Passed | Passed |
+| Type-level tests run through `tsc` 7.0.2 | Passed, and Vitest prints that the mode is experimental | Not run |
+| Installed packages | 150 | 179 |
+
+The screening script:
+
+| Observation | Result |
+|---|---|
+| Oxfmt and Prettier format the template's ts, yml, md, and json files | Identical output |
+| ESLint with typescript-eslint on TypeScript 7.0.2 alone | Cannot run the type-aware rules |
+| The same with `typescript` aliased to `@typescript/typescript6` | Reports the floating promise, and `tsc` still prints 7.0.2 |
+| Biome with its default rules | Accepts the floating promise |
+| Biome with the nursery rule `noFloatingPromises` | Rejects it. The rule has been available since 2.0.0 and defaults to information severity |
+| `node:test` with a function coverage threshold | Rejects an uncovered function, behind `--experimental-test-coverage` |
+
+Observed while writing the spike, outside the scripts:
+
+- A first `pnpm install` of an exact version published within the last day, such as `knip@6.52.0`, wrote that version to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`. The same install failed with `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION` once that list was removed, and the supply chain Issue decides the policy.
+- Before `lefthook` was denied in `allowBuilds`, `pnpm install` failed with `ERR_PNPM_IGNORED_BUILDS`.
+- With no `.gitignore` and no Git repository, `vp check` linted every file under `node_modules` and ended in a panic. The spikes run inside a repository with a `.gitignore`, as the template does.
+
+Not verified:
+
+- Windows and Linux, because the spikes ran on macOS only.
+- The pinned pnpm 12.26.0 from [T1]. The spikes ran pnpm 12.17.0 from `PATH`.
+- Any GitHub Actions workflow. The PR title check runs here as a command on a title from standard input, and the workflow that feeds it the title belongs to the Issue that adds the check. The `amannn/action-semantic-pull-request` action was compared from its documentation and not run.
+- Husky, ts-prune, tsdown on its own, istanbul coverage, and Biome as a formatter. They were compared from documentation or registry data.
+- Run time. The sample holds three files, so no timing means anything, and none was measured.
+- A `commitlint.config.ts`, a `vitest.config.ts`, and a `knip.ts`. The spikes use JSON and JavaScript configuration files, and the CLI flags of Vitest for thresholds.
+- Oxlint with the tsrs backend on its own. Installing `tsrs` beside Oxlint switches the backend, which the spike does not do [S6].
+- Oxfmt and Prettier on larger inputs, and with a print width other than the 100 of Oxfmt. The Prettier default is 80, and the sample lines are shorter.
+
+## Decision
+
+| Duty | Tool | Entry in `package.json` |
+|---|---|---|
+| Format | Oxfmt | `oxfmt` |
+| Lint | Oxlint, with type-aware rules from oxlint-tsgolint | `oxlint` and `oxlint-tsgolint` |
+| Type check | The official compiler, `tsc` | `typescript` |
+| Test | Vitest | `vitest` |
+| Coverage | The V8 provider of Vitest | `@vitest/coverage-v8` |
+| Dead code | Knip | `knip` |
+| Build | The official compiler, `tsc`, with `tsconfig.build.json` | `typescript` |
+| Pre-commit hook | Lefthook, installed only by an explicit command | `lefthook` |
+| PR title check | commitlint with the Conventional Commits configuration | `@commitlint/cli` and `@commitlint/config-conventional` |
+
+The shape is separate tools. Vite+ is not adopted.
+
+Pinned values at the time of this decision:
+
+| Package | Version | Basis |
+|---|---|---|
+| `oxfmt` | `0.81.0` | The `latest` tag on npm [S18] |
+| `oxlint` | `1.96.0` | The `latest` tag on npm [S18] |
+| `oxlint-tsgolint` | `7.0.2009` | The `latest` tag on npm, and inside the `>=7.0.2008` peer range of `oxlint` [S18] |
+| `vitest` | `5.1.2` | The `latest` tag on npm [S18] |
+| `@vitest/coverage-v8` | `5.1.2` | The same version as `vitest`, which its peer range requires [S18] |
+| `knip` | `6.52.0` | The `latest` tag on npm [S18] |
+| `lefthook` | `2.3.1` | The `latest` tag on npm [S18] |
+| `@commitlint/cli` | `21.3.0` | The `latest` tag on npm [S18] |
+| `@commitlint/config-conventional` | `21.3.0` | The same version as `@commitlint/cli` |
+| `typescript`, `@types/node` | `7.0.2`, `26.6.11` | [T2] |
+
+These values are a snapshot and this record is not updated when they move. `package.json` and the lockfile hold the current ones. The rule is the decision: each tool pinned exactly per [T1], and moved by a reviewed change. `vitest` and `@vitest/coverage-v8` move together, and so do `oxlint` and `oxlint-tsgolint`.
+
+Why this one:
+
+- It is the only shape that passes every check of the Issue with the compiler of [T2] and no alias, and has non-experimental type-aware lint rules. Biome and ESLint each fail one of those, as the screening shows.
+- Vite+ covers five of the nine duties, and the spike passes in both shapes. Its remaining gain is one pin and one configuration file. Its costs are the `vite-plus/test` import in every test, the tsrs beta backend, and a build path that warns on TypeScript 7.0.
+- Each duty has one tool and no tool reports another's defect: `tsc` is the only type reporter, Oxlint reports no type error, Oxfmt is the only formatter, and no test runner other than Vitest exists.
+
+Rules every later Issue follows:
+
+- `oxlint` runs with `options.typeAware` set to true and `options.typeCheck` unset. `tsrs` is not installed, so the backend stays oxlint-tsgolint. A type error comes from `tsc` alone.
+- `tsc` builds with `tsconfig.build.json`, which excludes test files. The package contents belong to the Issue that decides the artifact.
+- The decorator gate that [T2] asks for runs `node --check` on every source file. The compiler and the linter accept a decorator, and that command rejects it.
+- Tests import from `vitest`, and type-level tests use `vitest run --typecheck` with `tsc` 7.0.2.
+- `pnpm-workspace.yaml` sets `allowBuilds` to false for `lefthook`, so installing writes no hook. A developer runs `lefthook install` to opt in. The hook runs the format check on staged files and nothing slower.
+- Configuration files are JSON or JavaScript until a spike shows that a TypeScript one loads under TypeScript 7.
+- The PR title check feeds the title to `commitlint` through standard input, and passes the title to the job through an environment variable, never inline in a script.
+- No tool other than the one named for a duty is added for that duty. A second reporter of the same defect needs a new decision record.
+
+Consequences:
+
+- Eight tools are installed and configured separately, and the aggregate check script of the skeleton Issue is the one entry point that runs them in order.
+- Oxfmt output can change on an upgrade, because it releases weekly below 1.0. Upgrades go through a reviewed change that reformats the repository.
+- Type-aware lint results can change on an upgrade of `oxlint` or `oxlint-tsgolint`, because Oxlint documents the feature as outside semantic versioning [S7].
+- Contributors on Windows and Linux are not covered by the spikes, and the cross-OS smoke Issue checks them.
+
+## Reversal conditions
+
+| Decision | Reverse or revisit when | Move to |
+|---|---|---|
+| Separate tools instead of Vite+ | The version pairing of `oxlint` and `oxlint-tsgolint` breaks an upgrade twice within six months, or Vite+ moves its type-aware backend to a non-beta release, drops the deprecation of its declaration path on the pinned compiler, and the `vite-plus/test` import is optional | Vite+, through its migration command, with a new spike |
+| Oxfmt | An upgrade changes the output on the files of the template in two consecutive releases with no option to keep the old output, or Oxfmt publishes no release for 180 days | Prettier, which the spike shows identical on the template's file types |
+| Oxlint with oxlint-tsgolint | Type-aware rules the template needs are missing from Oxlint, or Biome promotes `noFloatingPromises` out of the nursery group and covers the template's rules | Biome, or ESLint with the 6 alias of [T2] |
+| `tsc` as the build | A consumer needs a bundled single file or a CommonJS build, which the artifact decision records | tsdown, once its declaration generator supports the pinned compiler without a deprecation |
+| Vitest | A release breaks the `--typecheck` mode or the V8 provider on the pinned compiler, with no fix within 30 days | `node:test`, once its coverage leaves the experimental stage |
+| Knip | Knip publishes no release for 180 days, or reports a defect that its maintainers confirm on the pinned compiler with no fix within 30 days | A tool that finds unused files, exports, and dependencies, chosen by a new record |
+| Lefthook | pnpm no longer lets a project deny the install script of one dependency, or Lefthook publishes no release for 180 days | Husky, installed through a `prepare` script, which makes the hook install automatic and needs its own decision |
+| commitlint | The title rules the template needs cannot be written as a commitlint configuration | The `amannn/action-semantic-pull-request` action, pinned by commit SHA |
+
+## Sources
+
+All sources were accessed on 2026-12-06.
+
+| Tag | URL | Used for |
+|---|---|---|
+| T1 | docs/decisions/t1-runtime.md in this repository | Runtime, package manager, consumer minimum, and pinning rules |
+| T2 | docs/decisions/t1-typescript.md in this repository | The compiler, its settings, the 6 alias, and the decorator rule |
+| S1 | https://viteplus.dev/guide/ | What Vite+ combines, and where its tools are configured |
+| S2 | https://viteplus.dev/guide/check | `vp check`, the tsrs type check, and the scaffold default for `typeCheck` |
+| S3 | https://viteplus.dev/guide/test | The `vite-plus/test` import, and built-in commands against scripts |
+| S4 | https://viteplus.dev/guide/pack | `vp pack` as tsdown, and the declaration generators |
+| S5 | https://viteplus.dev/guide/commit-hooks | `vp hooks`, `vp config`, and `vp staged` |
+| S6 | https://oxc.rs/docs/guide/usage/linter/type-aware.html | The tsgolint and tsrs backends, 60 of 62 rules, and `typeCheck` |
+| S7 | https://oxc.rs/docs/guide/usage/linter/versioning.html | The semantic versioning policy and its exceptions |
+| S8 | https://oxc.rs/docs/guide/usage/formatter.html | Oxfmt compatibility with Prettier, built-in sorting, and the comparison with Vite+ |
+| S9 | https://biomejs.dev/linter/rules/no-floating-promises/ | The nursery status and default severity of `noFloatingPromises` |
+| S10 | https://vitest.dev/guide/coverage.html | The V8 and istanbul providers, with V8 as the default |
+| S11 | https://nodejs.org/docs/latest/api/test.html | The stable test runner and its experimental coverage |
+| S12 | https://knip.dev/ | What Knip finds |
+| S13 | https://pnpm.io/settings/build | `allowBuilds` and `ERR_PNPM_IGNORED_BUILDS` |
+| S14 | https://commitlint.js.org/reference/cli.html | Reading a message from standard input |
+| S15 | https://github.com/amannn/action-semantic-pull-request | The PR title action, its permissions, and SHA pinning |
+| S16 | https://typicode.github.io/husky/get-started.html | `husky init` and the `prepare` script |
+| S17 | https://tsdown.dev/options/dts | The `typescript` package for declaration files |
+| S18 | https://registry.npmjs.org/ with the package names named in this record, among them oxfmt, oxlint, oxlint-tsgolint, vite-plus, vitest, knip, lefthook, typescript-eslint, ts-prune | Latest versions, peer ranges, release dates |
+
+Versions named in this record, each checked with `pnpm view <package>@<version> version` on 2026-12-06: `typescript@7.0.2`, `typescript@6.0.3`, `@typescript/typescript6@6.0.2`, `@types/node@26.6.11`, `oxfmt@0.81.0`, `oxlint@1.96.0`, `oxlint-tsgolint@7.0.2009`, `vite-plus@1.9.0`, `tsrs@7.1.0-beta.tsrs7`, `vitest@5.1.2`, `@vitest/coverage-v8@5.1.2`, `@vitest/coverage-istanbul@5.1.2`, `knip@6.52.0`, `ts-prune@0.10.3`, `lefthook@2.3.1`, `husky@9.1.7`, `@commitlint/cli@21.3.0`, `@commitlint/config-conventional@21.3.0`, `prettier@3.10.2`, `@biomejs/biome@2.6.10`, `eslint@10.16.0`, `typescript-eslint@8.74.0`, `tsdown@0.23.8`, `pnpm@12.17.0`, `node@26.13.0`, `node@26.14.0`.
