@@ -57,7 +57,7 @@ The criteria come from the Issue and from the Epic: one tool per duty, the offic
 | Format | Oxfmt | On the file types the template holds, Oxfmt and Prettier produce identical output in the spike. Oxfmt claims about 99% agreement with Prettier on its conformance suite and builds in import sorting and `package.json` field sorting [S8]. Biome is a second formatter next to a linter that Oxlint already provides |
 | Lint | Oxlint with oxlint-tsgolint | It is the only candidate with stable type-aware rules and no alias. Oxlint supports 60 of the 62 type-aware rules of typescript-eslint [S6]. Biome gates its floating-promise rule behind the nursery group [S9]. ESLint needs the alias because of the peer range |
 | Type check | `tsc` | Fixed by the Issue and by [T2] |
-| Test | Vitest | It runs TypeScript directly, gates coverage, and checks types with `vitest run --typecheck`, a mode that Vitest calls experimental. The `node:test` runner is stable, and its coverage is Stability 1, experimental [S11] |
+| Test | Vitest | It runs TypeScript directly, gates coverage, and checks types with `vitest run --typecheck`, which the spike shows Vitest printing as experimental. The `node:test` runner is stable, and its coverage is Stability 1, experimental [S11] |
 | Coverage | `@vitest/coverage-v8` | The V8 provider is the default of Vitest [S10] and gates thresholds in the spike. The `node:test` coverage is experimental [S11] |
 | Dead code | Knip | It finds unused files, exports, and dependencies [S12], and the spike gates all three. ts-prune has had no release since 2022-05-22 [S18] |
 | Build | `tsc` | [T2] already spikes it with the chosen settings, and it needs no extra package. tsdown needs the `typescript` package for declaration files [S17], and on TypeScript 7.0.2 its declaration generator warns of its deprecation in the spike |
@@ -72,7 +72,7 @@ Findings that drive the decision:
 - Oxfmt is below 1.0 and releases weekly, with 0.81.0 on 2026-11-30 [S18]. Its output can change on any upgrade, and the exact pin makes that a reviewed change.
 - `tsc` 7.0.2 and Oxlint's `--type-aware` run side by side. Neither needs the compiler API, so [T2]'s alias stays unneeded.
 - A decorator passes `tsc` and fails `node --check` under Node.js type stripping, as [T2] requires a gate to catch. The spike shows both.
-- pnpm 12 fails an install that reaches a dependency with an unreviewed install script [S13]. Lefthook has one, so the template must rule on it.
+- pnpm 12 fails an install that reaches a dependency with an unreviewed install script [S13]. Lefthook declares a `postinstall` script [S18], so the template must rule on it.
 
 ## Spike
 
@@ -655,14 +655,8 @@ The screening script:
 | ESLint with typescript-eslint on TypeScript 7.0.2 alone | Cannot run the type-aware rules |
 | The same with `typescript` aliased to `@typescript/typescript6` | Reports the floating promise, and `tsc` still prints 7.0.2 |
 | Biome with its default rules | Accepts the floating promise |
-| Biome with the nursery rule `noFloatingPromises` | Rejects it. The rule has been available since 2.0.0 and defaults to information severity |
+| Biome with the nursery rule `noFloatingPromises` | Rejects it. The rule has been available since 2.0.0 and defaults to information severity [S9] |
 | `node:test` with a function coverage threshold | Rejects an uncovered function, behind `--experimental-test-coverage` |
-
-Observed while writing the spike, outside the scripts:
-
-- A first `pnpm install` of an exact version published within the last day, such as `knip@6.52.0`, wrote that version to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`. The same install failed with `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION` once that list was removed, and the supply chain Issue decides the policy.
-- Before `lefthook` was denied in `allowBuilds`, `pnpm install` failed with `ERR_PNPM_IGNORED_BUILDS`.
-- With no `.gitignore` and no Git repository, `vp check` linted every file under `node_modules` and ended in a panic. The spikes run inside a repository with a `.gitignore`, as the template does.
 
 Not verified:
 
@@ -673,7 +667,7 @@ Not verified:
 - Run time. The sample holds three files, so no timing means anything, and none was measured.
 - A `commitlint.config.ts`, a `vitest.config.ts`, and a `knip.ts`. The spikes use JSON and JavaScript configuration files, and the CLI flags of Vitest for thresholds.
 - Oxlint with the tsrs backend on its own. Installing `tsrs` beside Oxlint switches the backend, which the spike does not do [S6].
-- Oxfmt and Prettier on larger inputs, and with a print width other than the 100 of Oxfmt. The Prettier default is 80, and the sample lines are shorter.
+- Oxfmt and Prettier on larger inputs, and with a print width other than the 100 of Oxfmt. The Prettier default is 80 [S19], and the sample lines are shorter.
 
 ## Decision
 
@@ -714,15 +708,11 @@ Why this one:
 - Vite+ covers five of the nine duties, and the spike passes in both shapes. Its remaining gain is one pin and one configuration file. Its costs are the `vite-plus/test` import in every test, the tsrs beta backend, and a build path that warns on TypeScript 7.0.
 - Each duty has one tool and no tool reports another's defect: `tsc` is the only type reporter, Oxlint reports no type error, Oxfmt is the only formatter, and no test runner other than Vitest exists.
 
-Rules every later Issue follows:
+Constraints that keep one tool per duty:
 
 - `oxlint` runs with `options.typeAware` set to true and `options.typeCheck` unset. `tsrs` is not installed, so the backend stays oxlint-tsgolint. A type error comes from `tsc` alone.
-- `tsc` builds with `tsconfig.build.json`, which excludes test files. The package contents belong to the Issue that decides the artifact.
 - The decorator gate that [T2] asks for runs `node --check` on every source file. The compiler and the linter accept a decorator, and that command rejects it.
-- Tests import from `vitest`, and type-level tests use `vitest run --typecheck` with `tsc` 7.0.2.
-- `pnpm-workspace.yaml` sets `allowBuilds` to false for `lefthook`, so installing writes no hook. A developer runs `lefthook install` to opt in. The hook runs the format check on staged files and nothing slower.
-- Configuration files are JSON or JavaScript until a spike shows that a TypeScript one loads under TypeScript 7.
-- The PR title check feeds the title to `commitlint` through standard input, and passes the title to the job through an environment variable, never inline in a script.
+- `pnpm-workspace.yaml` sets `allowBuilds` to false for `lefthook`, so installing writes no hook. A developer runs `lefthook install` to opt in.
 - No tool other than the one named for a duty is added for that duty. A second reporter of the same defect needs a new decision record.
 
 Consequences:
@@ -730,7 +720,6 @@ Consequences:
 - Eight tools are installed and configured separately, and the aggregate check script of the skeleton Issue is the one entry point that runs them in order.
 - Oxfmt output can change on an upgrade, because it releases weekly below 1.0. Upgrades go through a reviewed change that reformats the repository.
 - Type-aware lint results can change on an upgrade of `oxlint` or `oxlint-tsgolint`, because Oxlint documents the feature as outside semantic versioning [S7].
-- Contributors on Windows and Linux are not covered by the spikes, and the cross-OS smoke Issue checks them.
 
 ## Reversal conditions
 
@@ -749,27 +738,28 @@ Consequences:
 
 All sources were accessed on 2026-12-06.
 
-| Tag | URL | Used for |
-|---|---|---|
-| T1 | docs/decisions/t1-runtime.md in this repository | Runtime, package manager, consumer minimum, and pinning rules |
-| T2 | docs/decisions/t1-typescript.md in this repository | The compiler, its settings, the 6 alias, and the decorator rule |
-| S1 | https://viteplus.dev/guide/ | What Vite+ combines, and where its tools are configured |
-| S2 | https://viteplus.dev/guide/check | `vp check`, the tsrs type check, and the scaffold default for `typeCheck` |
-| S3 | https://viteplus.dev/guide/test | The `vite-plus/test` import, and built-in commands against scripts |
-| S4 | https://viteplus.dev/guide/pack | `vp pack` as tsdown, and the declaration generators |
-| S5 | https://viteplus.dev/guide/commit-hooks | `vp hooks`, `vp config`, and `vp staged` |
-| S6 | https://oxc.rs/docs/guide/usage/linter/type-aware.html | The tsgolint and tsrs backends, 60 of 62 rules, and `typeCheck` |
-| S7 | https://oxc.rs/docs/guide/usage/linter/versioning.html | The semantic versioning policy and its exceptions |
-| S8 | https://oxc.rs/docs/guide/usage/formatter.html | Oxfmt compatibility with Prettier, built-in sorting, and the comparison with Vite+ |
-| S9 | https://biomejs.dev/linter/rules/no-floating-promises/ | The nursery status and default severity of `noFloatingPromises` |
-| S10 | https://vitest.dev/guide/coverage.html | The V8 and istanbul providers, with V8 as the default |
-| S11 | https://nodejs.org/docs/latest/api/test.html | The stable test runner and its experimental coverage |
-| S12 | https://knip.dev/ | What Knip finds |
-| S13 | https://pnpm.io/settings/build | `allowBuilds` and `ERR_PNPM_IGNORED_BUILDS` |
-| S14 | https://commitlint.js.org/reference/cli.html | Reading a message from standard input |
-| S15 | https://github.com/amannn/action-semantic-pull-request | The PR title action, its permissions, and SHA pinning |
-| S16 | https://typicode.github.io/husky/get-started.html | `husky init` and the `prepare` script |
-| S17 | https://tsdown.dev/options/dts | The `typescript` package for declaration files |
-| S18 | https://registry.npmjs.org/ with the package names named in this record, among them oxfmt, oxlint, oxlint-tsgolint, vite-plus, vitest, knip, lefthook, typescript-eslint, ts-prune | Latest versions, peer ranges, release dates |
+| Tag | URL | Accessed | Used for |
+|---|---|---|---|
+| T1 | docs/decisions/t1-runtime.md in this repository | not applicable | Runtime, package manager, consumer minimum, and pinning rules |
+| T2 | docs/decisions/t1-typescript.md in this repository | not applicable | The compiler, its settings, the 6 alias, and the decorator rule |
+| S1 | https://viteplus.dev/guide/ | 2026-12-06 | What Vite+ combines, and where its tools are configured |
+| S2 | https://viteplus.dev/guide/check | 2026-12-06 | `vp check`, the tsrs type check, and the scaffold default for `typeCheck` |
+| S3 | https://viteplus.dev/guide/test | 2026-12-06 | The `vite-plus/test` import, and built-in commands against scripts |
+| S4 | https://viteplus.dev/guide/pack | 2026-12-06 | `vp pack` as tsdown, and the declaration generators |
+| S5 | https://viteplus.dev/guide/commit-hooks | 2026-12-06 | `vp hooks`, `vp config`, and `vp staged` |
+| S6 | https://oxc.rs/docs/guide/usage/linter/type-aware.html | 2026-12-06 | The tsgolint and tsrs backends, 60 of 62 rules, and `typeCheck` |
+| S7 | https://oxc.rs/docs/guide/usage/linter/versioning.html | 2026-12-06 | The semantic versioning policy and its exceptions |
+| S8 | https://oxc.rs/docs/guide/usage/formatter.html | 2026-12-06 | Oxfmt compatibility with Prettier, built-in sorting, and the comparison with Vite+ |
+| S9 | https://biomejs.dev/linter/rules/no-floating-promises/ | 2026-12-06 | The nursery status and default severity of `noFloatingPromises` |
+| S10 | https://vitest.dev/guide/coverage.html | 2026-12-06 | The V8 and istanbul providers, with V8 as the default |
+| S11 | https://nodejs.org/docs/latest/api/test.html | 2026-12-06 | The stable test runner and its experimental coverage |
+| S12 | https://knip.dev/ | 2026-12-06 | What Knip finds |
+| S13 | https://pnpm.io/settings/build | 2026-12-06 | `allowBuilds` and `ERR_PNPM_IGNORED_BUILDS` |
+| S14 | https://commitlint.js.org/reference/cli.html | 2026-12-06 | Reading a message from standard input |
+| S15 | https://github.com/amannn/action-semantic-pull-request | 2026-12-06 | The PR title action, its permissions, and SHA pinning |
+| S16 | https://typicode.github.io/husky/get-started.html | 2026-12-06 | `husky init` and the `prepare` script |
+| S17 | https://tsdown.dev/options/dts | 2026-12-06 | The `typescript` package for declaration files |
+| S18 | https://registry.npmjs.org/ with the package names named in this record, among them oxfmt, oxlint, oxlint-tsgolint, vite-plus, vitest, knip, lefthook, typescript-eslint, ts-prune | 2026-12-06 | Latest versions, peer ranges, release dates, and the `postinstall` script of lefthook |
+| S19 | https://oxc.rs/docs/guide/usage/formatter/unsupported-features.html | 2026-12-06 | The default print width of Oxfmt against Prettier |
 
-Versions named in this record, each checked with `pnpm view <package>@<version> version` on 2026-12-06: `typescript@7.0.2`, `typescript@6.0.3`, `@typescript/typescript6@6.0.2`, `@types/node@26.6.11`, `oxfmt@0.81.0`, `oxlint@1.96.0`, `oxlint-tsgolint@7.0.2009`, `vite-plus@1.9.0`, `tsrs@7.1.0-beta.tsrs7`, `vitest@5.1.2`, `@vitest/coverage-v8@5.1.2`, `@vitest/coverage-istanbul@5.1.2`, `knip@6.52.0`, `ts-prune@0.10.3`, `lefthook@2.3.1`, `husky@9.1.7`, `@commitlint/cli@21.3.0`, `@commitlint/config-conventional@21.3.0`, `prettier@3.10.2`, `@biomejs/biome@2.6.10`, `eslint@10.16.0`, `typescript-eslint@8.74.0`, `tsdown@0.23.8`, `pnpm@12.17.0`, `node@26.13.0`, `node@26.14.0`.
+Versions named in this record, each checked with `pnpm view <package>@<version> version` on 2026-12-06: `typescript@7.0.2`, `typescript@6.0.3`, `@typescript/typescript6@6.0.2`, `@types/node@26.6.11`, `oxfmt@0.81.0`, `oxlint@1.96.0`, `oxlint-tsgolint@7.0.2009`, `vite-plus@1.9.0`, `tsrs@7.1.0-beta.tsrs7`, `vitest@5.1.2`, `@vitest/coverage-v8@5.1.2`, `@vitest/coverage-istanbul@5.1.2`, `knip@6.52.0`, `ts-prune@0.10.3`, `lefthook@2.3.1`, `husky@9.1.7`, `@commitlint/cli@21.3.0`, `@commitlint/config-conventional@21.3.0`, `prettier@3.10.2`, `@biomejs/biome@2.6.10`, `eslint@10.16.0`, `typescript-eslint@8.74.0`, `tsdown@0.23.8`, `pnpm@12.17.0`, `pnpm@12.26.0`, `node@26.13.0`, `node@26.14.0`.
