@@ -1,6 +1,6 @@
 # T1: One tool per quality duty
 
-Status: decided on 2026-12-06.
+Status: decided on 2026-12-06. On 2026-12-07 [T1] lowered the consumer minimum to Node.js 24.15.0, and [T2] moved `@types/node` to 24.19.4. Where this record names Node.js 26.13.0 as the consumer minimum or `@types/node` 26.6.11, [T1] and [T2] take precedence. The spikes below ran only on Node.js 26.13.0 with `@types/node` 26.6.11, and were not repeated on the lowered minimum.
 
 Every external claim below carries a source tag such as [S1]. The Sources section maps each tag to a URL and the date it was accessed. The runtime, package manager, and Node.js versions come from [docs/decisions/t1-runtime.md](t1-runtime.md), tagged [T1]. The compiler and its settings come from [docs/decisions/t1-typescript.md](t1-typescript.md), tagged [T2]. Tool versions were checked against the npm registry on 2026-12-06 [S18].
 
