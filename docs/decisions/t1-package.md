@@ -605,4 +605,4 @@ All sources were accessed on 2026-12-07.
 | S13 | https://www.typescriptlang.org/tsconfig/ | `*` in `exclude` matches zero or more characters, excluding directory separators |
 | S14 | https://www.typescriptlang.org/docs/handbook/modules/reference.html | `require()` of an ES module under `nodenext` in the type system |
 
-Versions named in this record, each checked with `pnpm view <package>@<version> version` on 2026-12-07: `typescript@7.0.2`, `typescript@6.0.3`, `typescript@5.9.3`, `typescript@5.4.5`, `typescript@5.0.4`, `@types/node@26.6.11`, `pnpm@12.26.0`, `pnpm@12.17.0`, `node@26.13.0`, `node@24.23.0`.
+Versions named in this record, each checked with `pnpm view <package>@<version> version` on 2026-12-07: `typescript@7.0.2`, `typescript@6.0.3`, `typescript@5.9.3`, `typescript@5.4.5`, `typescript@5.0.4`, `@types/node@26.6.11`, `vitest@5.1.2`, `npm@11.20.0`, `pnpm@12.26.0`, `pnpm@12.17.0`, `node@26.13.0`, `node@24.23.0`.
