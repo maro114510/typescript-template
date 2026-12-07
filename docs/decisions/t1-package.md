@@ -117,7 +117,7 @@ The `node10` row matters only to consumers on TypeScript 6 or older. The spike s
 Findings that drive the decision:
 
 - The two candidates for the minimum both run the library, so the minimum is a support promise and no measured floor. [T1] makes the promise, and this record only declares it.
-- The declarations that `tsc` emits keep the `.ts` extension in their relative imports, for example `from "./greet.ts"`, while the JavaScript is rewritten to `.js`. The spike type-checks ES module consumers on TypeScript 5.0.4, 5.4.5, 5.9.3, 6.0.3, and 7.0.2 against them, and CommonJS consumers on the same lines, which the next finding limits. Each consumer that type-checks resolves the types: a string assigned to a number fails with TS2322.
+- The declarations that `tsc` emits keep the `.ts` extension in their relative imports, for example `from "./greet.ts"`, while the JavaScript is rewritten to `.js`. The spike type-checks ES module consumers on TypeScript 5.0.4, 5.4.5, 5.9.3, 6.0.3, and 7.0.2 against them, and CommonJS consumers on the same lines, which the finding on consumer mode below limits. Each consumer that type-checks resolves the types: a string assigned to a number fails with TS2322.
 - `"private": true` blocks the publish step of both package managers and nothing before it, so `--dry-run` reports success on a private package.
 - The `files` field replaces the ignore files for the root [S3], so one allowlist decides the contents of the tarball, and a `.gitignore` that lists `dist` cannot remove it.
 - A test file under `src` is built into `dist` and ships, unless the build configuration excludes it. A stale file in `dist` ships, unless the build removes `dist` first. An allowlist of `dist` cannot catch either.
