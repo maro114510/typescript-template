@@ -75,11 +75,11 @@ The criteria come from the Issue: the contract is designed for consumers from th
 | Criterion | One entry in `exports` | `exports` with legacy fields | Legacy fields only | Subpath pattern |
 |---|---|---|---|---|
 | Hides the files that are not the public interface | Yes. A deep import throws `ERR_PACKAGE_PATH_NOT_EXPORTED` [S1], and TypeScript reports TS2307. The spike checks both | Yes for `exports` readers. A reader of `main` ignores `exports` | No, every file is importable | No, every built file is public |
-| Resolves for TypeScript consumers | Yes under `nodenext` on every tested compiler line. A `node10` consumer fails, and TypeScript 7 removes that setting [S9] | Yes for `exports` readers, and a `node10` reader uses `main` and `types` [S7] | Yes, by the handbook route [S7] | Not spiked |
+| Resolves for TypeScript consumers | Yes under `nodenext` for an ES module consumer on every tested compiler line, and for a CommonJS consumer from TypeScript 5.9.3, as the findings say. A `node10` consumer fails, and TypeScript 7 removes that setting [S9] | Yes for `exports` readers, and a `node10` reader uses `main` and `types` [S7] | Yes, by the handbook route [S7] | Not spiked |
 | Fields to keep in step | One | Three, which can disagree | Two | One, and its pattern |
 | Changes of the public interface are visible in review | Yes, the map lists them | Yes | No | No, a new file in `dist` becomes public silently |
 
-The `node10` row matters only to consumers on TypeScript 6 or older. The spike shows that `exports` alone leaves them with TS2307 and that TypeScript 7 rejects the setting with TS5108. [T2] already excludes `node16` and `node18` consumers, and this adds `node10` to the same group.
+The `node10` row matters only to consumers on TypeScript 6 or older. The spike shows that `exports` alone leaves them with TS2307 and that TypeScript 7 rejects the setting with TS5108. [T2] already excludes CommonJS-mode consumers that use `node16` or `node18`, and this adds `node10` to the excluded resolutions. The spike shows that an ES module consumer type-checks under `node16` and `node18`, so those two settings are excluded for CommonJS-mode consumers only.
 
 ### Declaration files
 
@@ -121,6 +121,8 @@ Findings that drive the decision:
 - `"private": true` blocks the publish step of both package managers and nothing before it, so `--dry-run` reports success on a private package.
 - The `files` field replaces the ignore files for the root [S3], so one allowlist decides the contents of the tarball, and a `.gitignore` that lists `dist` cannot remove it.
 - A test file under `src` is built into `dist` and ships, unless the build configuration excludes it. A stale file in `dist` ships, unless the build removes `dist` first. An allowlist of `dist` cannot catch either.
+- Vitest, the test tool of [T3], takes `*.test` and `*.spec` files with any of the extensions `ts`, `mts`, `cts`, and `tsx`, and takes `*.test-d` and `*.spec-d` files for type-level tests [S12]. An exclude of `*.test.ts` alone leaves the other patterns in `dist`. The wildcard `*` of `exclude` matches within one path segment [S13], so four patterns cover every name: `*.test.*`, `*.spec.*`, `*.test-d.*`, and `*.spec-d.*`. The spike builds one fixture for each and shows that dropping any one pattern ships its fixture.
+- The same consumer type-checks differently by mode. An ES module consumer resolves on all five TypeScript lines. A CommonJS consumer, one without `"type": "module"`, fails with TS1479 on 5.4.5 and 5.0.4 and resolves on 5.9.3, 6.0.3, and 7.0.2, because TypeScript before 5.8 does not let `nodenext` require an ES module in the type system [S14]. The record promises the CommonJS case from 5.9.3, the lowest line the spike passed, and does not measure the lines between 5.4.5 and 5.9.3.
 - The spike's tarball without `files` holds no `pnpm-lock.yaml`. npm's list of files that are always ignored includes it [S2].
 
 The shape that follows is ES modules only, one entry, `tsc` declarations, an allowlist, the private flag, and 26.13.0.
@@ -167,7 +169,7 @@ cat > package.json <<'JSON'
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "build": "rm -rf dist && tsc -p tsconfig.build.json"
+    "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json"
   },
   "devDependencies": { "@types/node": "26.6.11", "typescript": "7.0.2" }
 }
@@ -189,7 +191,7 @@ cat > tsconfig.build.json <<'JSON'
 {
   "extends": "./tsconfig.json",
   "compilerOptions": { "noEmit": false, "declaration": true, "rootDir": "./src", "outDir": "./dist" },
-  "exclude": ["src/**/*.test.ts"]
+  "exclude": ["src/**/*.test.*", "src/**/*.spec.*", "src/**/*.test-d.*", "src/**/*.spec-d.*"]
 }
 JSON
 cat > src/greet.ts <<'TS'
@@ -211,6 +213,8 @@ test("greet puts the name in the text", () => {
   assert.equal(greet("Ada").text, "Hello, Ada");
 });
 TS
+# One fixture for every file name that Vitest takes as a test: the default include and the default typecheck include.
+for f in greet.spec.ts greet.test-d.ts greet.spec-d.ts greet.test.mts; do cp src/greet.test.ts "src/$f"; done
 echo 'SECRET=never-ship-this' > .env
 echo 'notes' > docs/notes.md
 echo '# spike-lib' > README.md
@@ -224,11 +228,13 @@ pnpm run -s build
 
 
 # 2. The build emits the library and its declarations, with relative specifiers rewritten to .js, and no test file.
-test -f dist/index.js && test -f dist/index.d.ts && test -f dist/greet.js && test -f dist/greet.d.ts
-test ! -e dist/greet.test.js && test ! -e dist/greet.test.d.ts
+for f in index.js index.d.ts greet.js greet.d.ts; do test -f "dist/$f"; done
+# The files that the five test fixtures would emit, and the declarations or maps that no build emits.
+for f in greet.test.js greet.test.d.ts greet.spec.js greet.spec.d.ts greet.test-d.js greet.test-d.d.ts greet.spec-d.js greet.spec-d.d.ts greet.test.mjs greet.test.d.mts index.js.map index.d.ts.map; do
+  if test -e "dist/$f"; then echo "the build emitted dist/$f"; exit 1; fi
+done
 grep -q 'from "./greet.js"' dist/index.js
 grep -q 'from "./greet.ts"' dist/index.d.ts # declarations keep the .ts specifier, which consumers resolve
-test ! -e dist/index.js.map && test ! -e dist/index.d.ts.map
 
 # 3. The tarball holds the allowlist and nothing else, and no secret, source, test, configuration, or lockfile.
 pnpm pack --out spike-lib.tgz > /dev/null
@@ -272,13 +278,32 @@ case "$(tar -tzf stale.tgz)" in *package/dist/stale.js*) echo "a stale file in d
 pnpm run -s build
 test ! -e dist/stale.js
 cp tsconfig.build.json tsconfig.build.bak
-node -e 'const fs = require("node:fs"); const p = JSON.parse(fs.readFileSync("tsconfig.build.json", "utf8")); delete p.exclude; fs.writeFileSync("tsconfig.build.json", JSON.stringify(p, null, 2))'
+# One control per exclude pattern: with every other pattern in place and this one removed, the files only it matches are built.
+set_exclude() { EXCL=$1 node -e 'const fs = require("node:fs"); const p = JSON.parse(fs.readFileSync("tsconfig.build.json", "utf8")); p.exclude = JSON.parse(process.env.EXCL); fs.writeFileSync("tsconfig.build.json", JSON.stringify(p, null, 2))'; }
+ALL='["src/**/*.test.*", "src/**/*.spec.*", "src/**/*.test-d.*", "src/**/*.spec-d.*"]'
+PATTERNS=("src/**/*.test.*" "src/**/*.spec.*" "src/**/*.test-d.*" "src/**/*.spec-d.*")
+EMITTED=("greet.test.js greet.test.mjs" "greet.spec.js" "greet.test-d.js" "greet.spec-d.js")
+for i in 0 1 2 3; do
+  set_exclude "$(node -e 'console.log(JSON.stringify(JSON.parse(process.argv[1]).filter((_, j) => j !== Number(process.argv[2]))))' "$ALL" "$i")"
+  pnpm run -s build
+  for f in ${EMITTED[$i]}; do
+    test -f "dist/$f"
+    echo "without ${PATTERNS[$i]}, dist/$f ships"
+  done
+done
+set_exclude '[]'
 pnpm run -s build
-test -f dist/greet.test.js
+for f in greet.test.js greet.spec.js greet.test-d.js greet.spec-d.js greet.test.mjs; do test -f "dist/$f"; done
+echo "with no exclude, every test fixture is built"
 cp tsconfig.build.bak tsconfig.build.json
 pnpm run -s build
-test ! -e dist/greet.test.js
-rm stale.tgz tsconfig.build.bak
+for f in greet.test.js greet.spec.js greet.test-d.js greet.spec-d.js greet.test.mjs; do
+  if test -e "dist/$f"; then echo "the build emitted dist/$f"; exit 1; fi
+done
+# The tarball of the restored build is the expected list again.
+pnpm pack --out final.tgz > /dev/null
+tar -tzf final.tgz | LC_ALL=C sort | diff files.txt -
+rm stale.tgz final.tgz tsconfig.build.bak
 cd "$ROOT"
 
 # 6. The package is private, and a publish is refused before it reaches any registry. The registry is a local server that records its requests.
@@ -352,7 +377,7 @@ fails "a deep import of a built file" "ERR_PACKAGE_PATH_NOT_EXPORTED" node -e 'i
 fails "a deep require of a built file" "ERR_PACKAGE_PATH_NOT_EXPORTED" node -e 'require("spike-lib/dist/greet.js")'
 fails "a deep import of a source file" "ERR_PACKAGE_PATH_NOT_EXPORTED" node -e 'import("spike-lib/src/greet.ts")'
 
-# 8. TypeScript consumers type-check the declarations under nodenext on every tested compiler line.
+# 8. TypeScript consumers type-check the declarations under nodenext on every tested compiler line, as ES module and as CommonJS consumers.
 #    The consumer assigns a string to a number to prove the types resolved and are not any.
 mkdir ts
 cd ts
@@ -379,30 +404,51 @@ JSON
 cat > tsconfig.deep.json <<'JSON'
 { "extends": "./tsconfig.ok.json", "files": ["src/deep.ts"] }
 JSON
+# An ES module consumer ("type": "module") and a CommonJS consumer (no "type" field) of each line.
 for v in 7.0.2 6.0.3 5.9.3 5.4.5 5.0.4; do
-  mkdir "v$v"
-  cp -R src tsconfig.*.json "v$v/"
-  cat > "v$v/package.json" <<JSON
-{ "name": "ts-$v", "version": "0.0.0", "private": true, "type": "module", "packageManager": "pnpm@12.26.0",
+  for kind in esm cjs; do
+    d="$kind-$v"
+    mkdir "$d"
+    cp -R src tsconfig.*.json "$d/"
+    TYPE='"type": "module", '
+    if test "$kind" = cjs; then TYPE=''; fi
+    cat > "$d/package.json" <<JSON
+{ "name": "ts-$d", "version": "0.0.0", "private": true, $TYPE"packageManager": "pnpm@12.26.0",
   "dependencies": { "spike-lib": "file:$TARBALL" }, "devDependencies": { "typescript": "$v" } }
 JSON
-  (
-    cd "v$v"
-    pnpm install > /dev/null
-    test "$(pnpm exec tsc --version)" = "Version $v"
-    pnpm exec tsc -p tsconfig.ok.json
-    fails "a string assigned to a number on $v" "TS2322" pnpm exec tsc -p tsconfig.wrong.json
-    fails "a deep import on $v" "TS2307" pnpm exec tsc -p tsconfig.deep.json
-  )
+    (
+      cd "$d"
+      pnpm install > /dev/null
+      test "$(pnpm exec tsc --version)" = "Version $v"
+      if test "$kind" = cjs && { test "$v" = 5.4.5 || test "$v" = 5.0.4; }; then
+        # Before TypeScript 5.8, nodenext refuses a require() of an ES module in the type system.
+        fails "a CommonJS consumer on $v" "TS1479" pnpm exec tsc -p tsconfig.ok.json
+      else
+        pnpm exec tsc -p tsconfig.ok.json
+        fails "a string assigned to a number in $d" "TS2322" pnpm exec tsc -p tsconfig.wrong.json
+        fails "a deep import in $d" "TS2307" pnpm exec tsc -p tsconfig.deep.json
+      fi
+    )
+  done
 done
 
 # 9. The legacy node10 resolution ignores exports. TypeScript 7 removes it, and TypeScript 5 cannot resolve the package.
-cd v7.0.2
+cd esm-7.0.2
 echo '{ "extends": "./tsconfig.ok.json", "compilerOptions": { "module": "esnext", "moduleResolution": "node10" } }' > tsconfig.node10.json
 fails "moduleResolution node10 on 7.0.2" "TS5108" pnpm exec tsc -p tsconfig.node10.json
-cd ../v5.9.3
+cd ../esm-5.9.3
 echo '{ "extends": "./tsconfig.ok.json", "compilerOptions": { "module": "esnext", "moduleResolution": "node10" } }' > tsconfig.node10.json
 fails "moduleResolution node10 on 5.9.3" "TS2307" pnpm exec tsc -p tsconfig.node10.json
+cd ..
+
+# 9b. node16 and node18 resolve an ES module consumer, and they reject a CommonJS consumer, because they cannot require() an ES module.
+for m in node16 node18; do
+  echo "{ \"extends\": \"./tsconfig.ok.json\", \"compilerOptions\": { \"module\": \"$m\" } }" > "esm-7.0.2/tsconfig.$m.json"
+  cp "esm-7.0.2/tsconfig.$m.json" "cjs-7.0.2/tsconfig.$m.json"
+  (cd esm-7.0.2 && pnpm exec tsc -p "tsconfig.$m.json")
+  echo "an ES module consumer type-checks under $m"
+  (cd cjs-7.0.2 && fails "a CommonJS consumer under $m" "TS1479" pnpm exec tsc -p "tsconfig.$m.json")
+done
 
 # 10. The minimum is advisory to a consumer: a Node.js below it gets a notice at install time, and the install still exits 0.
 cd "$ROOT"
@@ -430,21 +476,25 @@ The script exited 0 on 2026-12-07 on macOS with the system Node.js 26.13.0, the 
 | Observation | Result |
 |---|---|
 | The library type-checks and builds with `tsc` 7.0.2 and the settings of [T2] | Passed |
-| `dist` holds the JavaScript and declarations of the two source files, and no test, no source map, and no declaration map | Passed |
+| `dist` holds the JavaScript and declarations of the two source files, and no file for any of the five test fixtures, no source map, and no declaration map | Passed |
 | The JavaScript imports `./greet.js`, and the declarations import `./greet.ts` | Passed |
 | The tarball holds exactly seven files: `LICENSE`, `README.md`, `package.json`, and four files of `dist` | Passed |
 | The same tree without `files` ships `.env`, the source, a test, the notes, and `tsconfig.json`, and never the lockfile | Shown, as the control |
 | The same tree without `files` and with a `.gitignore` that lists `dist` ships no `dist` | Shown |
 | A stale file in `dist` ships, and the build removes it | Shown |
-| A test under `src` ships when the build does not exclude it | Shown, as the control |
+| Each of the four exclude patterns, dropped alone, ships the fixture that only it matches: `*.test.*` ships `greet.test.js` and `greet.test.mjs`, `*.spec.*` ships `greet.spec.js`, `*.test-d.*` ships `greet.test-d.js`, and `*.spec-d.*` ships `greet.spec-d.js`. With no exclude, all five ship | Shown, as the controls |
+| After the exclude is restored, no fixture is built and the tarball is the seven-file list again | Passed |
 | `npm publish` and `pnpm publish` of the private package exit non-zero with the private error, and no `PUT` reaches the registry | Passed |
 | A dry run of both commands exits 0 on the private package | Shown |
 | The same package without the flag sends its tarball with a `PUT` | Shown, as the control |
 | `import` and `require()` load the tarball on Node.js 26.13.0 with no warning on stderr | Passed |
 | `require("spike-lib/package.json")` resolves | Passed |
 | A deep import and a deep `require()` of a built file, and a deep import of a source file, throw `ERR_PACKAGE_PATH_NOT_EXPORTED` | Passed |
-| A TypeScript consumer under `nodenext` type-checks on 7.0.2, 6.0.3, 5.9.3, 5.4.5, and 5.0.4 | Passed on every line |
-| On each line, a string assigned to a number fails with TS2322 and a deep import fails with TS2307 | Passed on every line |
+| An ES module consumer under `nodenext` type-checks on 7.0.2, 6.0.3, 5.9.3, 5.4.5, and 5.0.4 | Passed on every line |
+| A CommonJS consumer, with no `type` field, under `nodenext` | Type-checks on 7.0.2, 6.0.3, and 5.9.3. It fails with TS1479 on 5.4.5 and 5.0.4 |
+| An ES module consumer under `node16` and under `node18`, on 7.0.2 | Type-checks |
+| A CommonJS consumer under `node16` and under `node18`, on 7.0.2 | Fails with TS1479 |
+| For every ES module consumer, and every CommonJS consumer that type-checks, a string assigned to a number fails with TS2322 and a deep import fails with TS2307 | Passed on every line |
 | `moduleResolution` set to `node10` | TypeScript 7.0.2 fails with TS5108, and TypeScript 5.9.3 fails with TS2307 |
 | A consumer on Node.js 24.23.0 installs the tarball | The install exits 0 and prints that the package wants Node.js `>=26.13.0`. The library imports and runs |
 
@@ -452,7 +502,7 @@ Not verified:
 
 - Windows and Linux, because the spike ran on macOS only.
 - A publish to the real npm registry, which is out of scope. The refusal is checked against a local server, so it shows how the two clients behave and says nothing about registry rules.
-- Node.js 22, and TypeScript older than 5.0.
+- Node.js 22, TypeScript older than 5.0, and the TypeScript lines between 5.4.5 and 5.9.3, where a CommonJS consumer starts to resolve.
 - Bundlers and test runners as consumers. They read `exports` as Node.js does, which the record relies on and did not run.
 - Tools that lint a package, such as a check of the `exports` map. This record adds no tool, and a check of that kind needs its own record under the rule of [T3] that each duty has one tool.
 - A workspace with more than one package, and `pnpm pack` run from a subdirectory.
@@ -485,7 +535,7 @@ The `package.json` of the template carries these fields, and nothing in them is 
 }
 ```
 
-`tsconfig.build.json` extends `tsconfig.json`, sets `noEmit` to `false`, `declaration` to `true`, `rootDir` to `./src`, and `outDir` to `./dist` as [T2] says, and adds `"exclude": ["src/**/*.test.ts"]`. The build script removes `dist` before it runs `tsc`.
+`tsconfig.build.json` extends `tsconfig.json`, sets `noEmit` to `false`, `declaration` to `true`, `rootDir` to `./src`, and `outDir` to `./dist` as [T2] says, and adds `"exclude": ["src/**/*.test.*", "src/**/*.spec.*", "src/**/*.test-d.*", "src/**/*.spec-d.*"]`. The build script removes `dist` with Node.js and then runs `tsc`, as `"build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json"`. It uses no `rm`, so the clean step does not depend on a POSIX shell.
 
 The contract a consumer can rely on:
 
@@ -495,9 +545,9 @@ The contract a consumer can rely on:
 | Metadata | `<name>/package.json` resolves |
 | Any other path | Not exported. Node.js throws `ERR_PACKAGE_PATH_NOT_EXPORTED`, and TypeScript reports TS2307 |
 | Module system | ES modules. `require()` works on the minimum Node.js with no flag and no warning, as long as no module in the graph uses top-level await [T2] |
-| Types | Declarations sit next to the JavaScript, and the `types` condition comes first [S1]. They type-check under `module` set to `nodenext` on the TypeScript lines the spike lists |
+| Types | Declarations sit next to the JavaScript, and the `types` condition comes first [S1]. They type-check under `module` set to `nodenext` for an ES module consumer on TypeScript 5.0.4, 5.4.5, 5.9.3, 6.0.3, and 7.0.2, and for a CommonJS consumer, one without `"type": "module"`, on 5.9.3, 6.0.3, and 7.0.2 |
 | Node.js | 26.13.0 or later. The field is advisory to a consumer [S2], and pnpm prints a notice and installs [S10] |
-| Not promised | `node10`, `node16`, and `node18` resolution, a deep import, and any Node.js below the minimum, even where it happens to work |
+| Not promised | `node10` resolution, `node16` and `node18` resolution for a CommonJS-mode consumer, a CommonJS consumer on TypeScript below 5.9.3, a deep import, and any Node.js below the minimum, even where it happens to work |
 
 Why this one:
 
@@ -507,7 +557,9 @@ Why this one:
 
 Consequences:
 
-- The skeleton Issue writes the `package.json` fields above and the `exclude` entry of `tsconfig.build.json`. This refines [T2], whose list of build settings names no `exclude`.
+- The skeleton Issue writes the `package.json` fields above and the `exclude` entry of `tsconfig.build.json`. [T2] names no `exclude` among its build settings, so this adds one to it.
+- This record amends the build of [T3]. The spike of [T3] already has `"exclude": ["src/**/*.test.ts"]` in `tsconfig.build.json` and a build script that is `tsc -p tsconfig.build.json` alone. This record widens the exclude to the four patterns above and puts the clean step of `dist` in front of `tsc`.
+- The clean step runs on Node.js, which every consumer of the template already has, and was run on macOS only. Windows is an accepted gap, listed under not verified.
 - The build removes `dist` first, so a build never carries over a file from an earlier one.
 - A generated repository stays private until its owner removes the flag. A guard against an accidental publish cannot be a dry run, because `--dry-run` passes on a private package.
 - A later Issue that adds a second public entry adds it to `exports` by name, and runs the checks of the spike for it. A pattern is not allowed.
@@ -519,10 +571,11 @@ Consequences:
 | Decision | Reverse or revisit when | Move to |
 |---|---|---|
 | ES modules only | The conditions of [T2] hold | A dual build, with its own spike and a new tarball list |
-| One entry in `exports` | A supported consumer needs a second entry, or a supported consumer resolves with `node10` | A second named entry in `exports`, or the legacy `main` and `types` fields beside `exports`, each with a new spike |
+| One entry in `exports` | An accepted Issue asks for a second public path, or the Not promised row drops `node10` | A second named entry in `exports`, or the legacy `main` and `types` fields beside `exports`, each with a new spike |
 | No `main` and no `types` | A tool the template must support ignores `exports` and has no fix within 30 days | Add `main` and `types`, and keep `exports` as the source of truth |
 | `tsc` declarations with `.ts` specifiers | A supported TypeScript line, or a tool that reads declarations, fails to resolve them, or a later `tsc` release rewrites them to `.js` | Re-run the TypeScript consumer matrix, then pin the compiler or emit the extension the tools accept |
 | Declarations next to the JavaScript | A consumer needs a single declaration file | A bundled file, once the generator supports the pinned compiler without a deprecation, per [T3] |
+| Four test patterns in `exclude` | The test tool takes a file name that no pattern matches | Add that pattern to `exclude`, with a fixture and a control in the spike |
 | `files` allowlist | A runtime asset outside `dist` must ship | Add that path to the allowlist, with a line in the spike's expected list |
 | Private by default | The template's release publishes to the registry | Remove the flag in the release Issue, with a guard against an accidental publish, in a decision record of its own |
 | No source maps | A supported consumer needs to step into the TypeScript source | Ship the maps and the source they point at, with a new tarball list |
@@ -548,5 +601,8 @@ All sources were accessed on 2026-12-07.
 | S9 | https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/ | TypeScript 7 no longer supports `moduleResolution` set to `node10` |
 | S10 | https://pnpm.io/settings/cli | `engineStrict` is off by default, so an engines mismatch prints a notice and the install continues |
 | S11 | https://registry.npmjs.org/typescript, https://registry.npmjs.org/@types/node, https://registry.npmjs.org/pnpm, and https://registry.npmjs.org/node | That each version named below exists |
+| S12 | https://vitest.dev/config/include and https://vitest.dev/config/typecheck | The default `include` of Vitest, `**/*.{test,spec}.?(c|m)[jt]s?(x)`, and the default `typecheck.include`, `**/*.{test,spec}-d.?(c|m)[jt]s?(x)`, for version 5.1.2 |
+| S13 | https://www.typescriptlang.org/tsconfig/ | `*` in `exclude` matches zero or more characters, excluding directory separators |
+| S14 | https://www.typescriptlang.org/docs/handbook/modules/reference.html | `require()` of an ES module under `nodenext` in the type system |
 
 Versions named in this record, each checked with `pnpm view <package>@<version> version` on 2026-12-07: `typescript@7.0.2`, `typescript@6.0.3`, `typescript@5.9.3`, `typescript@5.4.5`, `typescript@5.0.4`, `@types/node@26.6.11`, `pnpm@12.26.0`, `pnpm@12.17.0`, `node@26.13.0`, `node@24.23.0`.
