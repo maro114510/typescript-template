@@ -311,12 +311,12 @@ publish_env() { env npm_config_registry="$REG" npm_config_userconfig="$ROOT/fake
 cd lib
 fails "npm publish of a private package" "EPRIVATE" publish_env npm publish --registry "$REG"
 fails "pnpm publish of a private package" "marked as private" publish_env pnpm publish --no-git-checks --registry "$REG"
-! grep -q '^PUT ' "$ROOT/requests.txt"
+if grep -q '^PUT ' "$ROOT/requests.txt"; then echo "a tarball reached the registry"; exit 1; fi
 echo "no tarball reached the registry while the package is private"
 # A dry run does not refuse a private package, so it is no guard against publishing.
 publish_env npm publish --dry-run --registry "$REG" > /dev/null 2>&1
 publish_env pnpm publish --dry-run --no-git-checks --registry "$REG" > /dev/null 2>&1
-! grep -q '^PUT ' "$ROOT/requests.txt"
+if grep -q '^PUT ' "$ROOT/requests.txt"; then echo "a tarball reached the registry"; exit 1; fi
 echo "a dry run accepts the private package"
 # The control: the same package without the flag reaches the registry, so the check above is not a dead path.
 cd "$ROOT"
