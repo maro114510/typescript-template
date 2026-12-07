@@ -1,6 +1,6 @@
 # T1: TypeScript language baseline
 
-Status: decided on 2026-12-05.
+Status: decided on 2026-12-05. The Node.js types were revised on 2026-12-07 to follow the lowered consumer minimum of [T1].
 
 Every external claim below carries a source tag such as [S1]. The Sources section maps each tag to a URL and the date it was accessed. The runtime, package manager, and Node.js versions come from [docs/decisions/t1-runtime.md](t1-runtime.md), tagged [T1].
 
@@ -54,8 +54,8 @@ The criteria come from the Issue: the compiler is the reference for type errors,
 
 | Criterion | ES modules only | Dual | CommonJS only |
 |---|---|---|---|
-| Runs the built output on the minimum Node.js from [T1] | Yes. The spike runs it on Node.js 26.13.0 | Not spiked | Not spiked |
-| Reachable from CommonJS consumers on Node.js 26 | Yes, through `require()` with no flag and no warning, as long as no module in the graph uses top-level await [S6]. The spike shows both the pass and the failure | Yes | Yes |
+| Runs the built output on the minimum Node.js from [T1] | Yes. The spike runs it on Node.js 24.15.0 and 26.13.0 | Not spiked | Not spiked |
+| Reachable from CommonJS consumers on the minimum Node.js from [T1] | Yes, through `require()` with no flag and no warning, as long as no module in the graph uses top-level await [S6]. The spike shows both the pass and the failure | Yes | Yes |
 | Reachable from TypeScript consumers | Type-checks under `node20` and `nodenext`. Rejected with TS1479 under `node16` and `node18` [S4] | Type-checks under all of them, with two sets of declarations | Type-checks under all of them |
 | Source runs directly on Node.js | Yes, as an ES module through type stripping [S5] | Yes | Yes, with `require()` and no `import` |
 | Risk of two copies of one package | None | Yes, when both builds load in one process [S8] | None |
@@ -73,11 +73,11 @@ Findings that drive the decision:
 - TypeScript 7 adopts the defaults of 6 and turns 6's deprecations into hard errors. The legacy Node.js 10 resolution, the `classic` resolution, `amd`, `umd`, and `system` module outputs, and the ES5 target are gone [S1]. The spike confirms it from `tsc --all`: the resolution values are only `node16`, `nodenext`, and `bundler`.
 - TypeScript 7 ships no compiler API, so tools that import `typescript` stay on 6 until a later 7 release adds one [S1]. Because typescript-eslint caps its peer range just above 6.0 [S10], the choice of a linter in a later Issue can require the alias. The spike installs both lines side by side, and `tsc` runs 7.0.2, `tsc6` runs 6.0.3, and `require("typescript")` loads 6.0.3.
 - Node.js ignores `tsconfig.json`, runs files that hold only erasable syntax, and refuses to strip types inside `node_modules` [S5]. A published package therefore ships JavaScript and declaration files, and its sources run directly only inside the repository.
-- Node.js 26.0.0 removed the flag that transformed enums and similar syntax [S5], so the consumer minimum of 26.13.0 from [T1] runs none of them from source.
+- Node.js 26.0.0 removed the flag that transformed enums and similar syntax [S5], and on the 24 line of the consumer minimum from [T1] that flag is still experimental [S12], so neither runs them from source without it.
 - Node.js requires file extensions in `import` [S7]. `rewriteRelativeImportExtensions` lets the source import `./x.ts`, which Node.js runs directly, and rewrites the specifier to `./x.js` in the emitted JavaScript.
 - The declaration files keep the `.ts` extension in relative specifiers. A consumer on 7.0.2 and one on 6.0.3 both type-check against them.
 - `nodenext` is the only module setting of TypeScript 7.0.2 that follows the Node.js release line beyond Node.js 20 [S4]. `node20` is fixed.
-- Node.js 26.13.0 and 26.14.0 embed V8 14.6 [S9], and the spike runs ES2025 syntax and library features on 26.13.0.
+- Node.js 26.13.0 and 26.14.0 embed V8 14.6, and Node.js 24.15.0 embeds V8 13.6 [S9]. The spike runs ES2025 syntax and library features on 24.15.0 and 26.13.0.
 
 The top choices are TypeScript 7 and TypeScript 7 with the 6 API alongside, because type stripping alone checks no types, and 6 gives up the line that gets new work for a tool need that does not exist yet.
 
@@ -87,7 +87,7 @@ The scripts run in temporary directories outside the repository, and no spike co
 
 ```bash
 set -euo pipefail
-# Needs pnpm and Node.js 26.13.0 or later on PATH, and network access to the npm registry.
+# Needs pnpm and Node.js 24.15.0 or later on PATH, and network access to the npm registry.
 
 ROOT=$(mktemp -d)
 cd "$ROOT"
@@ -100,10 +100,10 @@ cat > package.json <<'JSON'
   "name": "spike-lib",
   "version": "0.0.0",
   "type": "module",
-  "engines": { "node": ">=26.13.0" },
+  "engines": { "node": ">=24.15.0" },
   "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } },
   "files": ["dist"],
-  "devDependencies": { "typescript": "7.0.2", "@types/node": "26.6.11" }
+  "devDependencies": { "typescript": "7.0.2", "@types/node": "24.19.4" }
 }
 JSON
 cat > tsconfig.json <<'JSON'
@@ -265,7 +265,7 @@ consumer() { # directory, module setting, package type, TypeScript version
 {
   "name": "$1", "version": "0.0.0", "private": true $3,
   "dependencies": { "spike-lib": "file:../pack/spike-lib-0.0.0.tgz" },
-  "devDependencies": { "typescript": "$4", "@types/node": "26.6.11" }
+  "devDependencies": { "typescript": "$4", "@types/node": "24.19.4" }
 }
 JSON
   cat > tsconfig.json <<JSON
@@ -429,7 +429,7 @@ The output of the compiler for the two configurations the spike writes. `tsc --s
 
 ### Results
 
-The script exited 0 on 2026-12-05 on macOS with Node.js 26.13.0, the consumer minimum from [T1], and pnpm 12.17.0 from `PATH`.
+The script exited 0 on 2026-12-05 on macOS with Node.js 26.13.0, the consumer minimum from [T1] at that time, and pnpm 12.17.0 from `PATH`. With `@types/node` moved to 24.19.4, it exited 0 again on 2026-12-07 under the same conditions, once with Node.js 24.15.0, the lowered consumer minimum, first on `PATH`, and once with Node.js 26.13.0.
 
 | Observation | Result |
 |---|---|
@@ -437,7 +437,7 @@ The script exited 0 on 2026-12-05 on macOS with Node.js 26.13.0, the consumer mi
 | The effective configuration holds every named option with the chosen value | Passed |
 | Each rejected construct fails with the named error code | All 18 failed as expected. Namespaces that hold only types, unused locals and parameters, and dot access on an index signature type-check |
 | An empty `types` list leaves Node.js globals unresolved | Failed with TS2304, so `types` must name `node` |
-| A decorator | `tsc` accepts it, and Node.js 26.13.0 rejects the file with a syntax error |
+| A decorator | `tsc` accepts it, and Node.js 24.15.0 and 26.13.0 reject the file with a syntax error |
 | Bundler-style resolution on an extensionless import | `tsc` accepts it, and Node.js fails with `ERR_MODULE_NOT_FOUND` |
 | The built output runs, and its imports are rewritten to `./greet.js` | Passed, and the ES2025 syntax and library features ran |
 | The source runs through type stripping | Passed, with the `.ts` specifiers |
@@ -479,7 +479,7 @@ Pinned values at the time of this decision:
 | Field | Value | Basis |
 |---|---|---|
 | `typescript` | `7.0.2` | The `latest` tag on npm [S10] |
-| `@types/node` | `26.6.11` | The `latest` tag on npm, on the 26 line of the consumer minimum [S10] |
+| `@types/node` | `24.19.4` | The newest release on npm of the 24 line, the line of the consumer minimum [S10] |
 | `@typescript/typescript6`, when needed | `6.0.2` | The `latest` tag of the compatibility package [S10] |
 
 These values are a snapshot and this record is not updated when they move. `package.json` and the lockfile hold the current ones. The rule is the decision: the newest stable release of the `typescript` package, pinned exactly, and moved by a reviewed change, because upgrades can add errors under the strict family [S3].
@@ -533,13 +533,13 @@ Strictness options, each with its reason:
 | `noPropertyAccessFromIndexSignature` | `false` | It changes how a property is written, not what the type says, because `noUncheckedIndexedAccess` already adds `undefined` | Dot access on an index signature type-checks |
 | `skipLibCheck` | `false` | Declaration files of dependencies are checked, and the spike is clean with `@types/node`. Turning it on hides the errors of a broken dependency | The spike type-checks with it off |
 | `types` | `["node"]` | TypeScript 7 loads no `@types` package by default [S1] | An empty list fails with TS2304 |
-| `target`, `lib` | `es2025` | The newest named level of 7.0.2 [S11]. `nodenext` implies `esnext`, which moves with the compiler and can emit syntax Node.js 26.13.0 lacks [S4]. The spike runs ES2025 syntax and library calls on it. Node.js is the only runtime, so no DOM library is loaded | The built output runs on Node.js 26.13.0 |
-| `module` | `nodenext` | The correct setting for any application or library that runs on Node.js [S3] [S4]. `node16` and `node18` cannot `require()` an ES module in the type system, and `node20` is a fixed mode below the Node.js 26 minimum | Consumers type-check as the Results list |
+| `target`, `lib` | `es2025` | The newest named level of 7.0.2 [S11]. `nodenext` implies `esnext`, which moves with the compiler and can emit syntax Node.js 24.15.0 lacks [S4]. The spike runs ES2025 syntax and library calls on it. Node.js is the only runtime, so no DOM library is loaded | The built output runs on Node.js 24.15.0 |
+| `module` | `nodenext` | The correct setting for any application or library that runs on Node.js [S3] [S4]. `node16` and `node18` cannot `require()` an ES module in the type system, and `node20` is a fixed mode below the Node.js 24 minimum | Consumers type-check as the Results list |
 
 Why this one:
 
 - TypeScript 7 is the line that receives work, and the spike shows it agrees with 6 on this configuration. The 6 API is a verified fallback, so the missing API does not block a tool that needs it.
-- ES modules only has one build and one set of declarations. The Node.js 26 minimum from [T1] makes `require()` of an ES module work with no flag [S6], so CommonJS consumers keep access.
+- ES modules only has one build and one set of declarations. The Node.js 24.15.0 minimum from [T1] makes `require()` of an ES module work with no flag [S6], so CommonJS consumers keep access.
 - `nodenext` rejects what Node.js would reject, so a green type check means the built output resolves.
 
 Consequences:
@@ -549,7 +549,7 @@ Consequences:
 - `exactOptionalPropertyTypes` makes the template's code stricter than much of the ecosystem's type declarations. Code that passes `undefined` to an optional property of a dependency must be written without it.
 - Tools that import `typescript`, such as typescript-eslint, will need the alias when the lint Issue picks them. Editors on Vue, MDX, Astro, Svelte, and Angular templates use 6 [S1].
 - The test, lint, and build Issues choose their tools. They must keep `tsc` as the type checker, make a decorator fail CI in every source file, by running each file through Node.js type stripping or by a lint rule, because the compiler would lower a decorator in the built output while the source no longer runs directly, and use the settings above.
-- The CI job for the consumer minimum from [T1] must run the type check and the built output on Node.js 26.13.0, as the spike does.
+- The CI job for the consumer minimum from [T1] must run the type check and the built output on Node.js 24.15.0, as the spike does.
 
 ## Reversal conditions
 
@@ -559,7 +559,7 @@ Consequences:
 | The 6 alias | A later 7 release ships a compiler API that the tools support | Drop the alias |
 | `typescript` pin | A new stable line becomes `latest` | Re-run the spike with the new line, then move the pin |
 | ES modules only | A supported consumer needs `node16` or `node18` type-checking, or Node.js removes `require()` of ES modules | A dual build, with its own spike |
-| `nodenext` | A later TypeScript adds a fixed mode for a newer Node.js and `nodenext` starts to differ from Node.js 26.13.0, or the spike fails after an upgrade | The fixed mode that matches the consumer minimum |
+| `nodenext` | A later TypeScript adds a fixed mode for a newer Node.js and `nodenext` starts to differ from Node.js 24.15.0, or the spike fails after an upgrade | The fixed mode that matches the consumer minimum |
 | `target` and `lib` at `es2025` | The consumer minimum rises to a Node.js that runs a newer level, and the spike passes on it | The newest named level the minimum runs |
 | `erasableSyntaxOnly` | A feature the template must support needs an enum, a namespace with values, a parameter property, or a decorator, and Node.js adds no transform for it | A transforming runner or build, and drop the option |
 | `exactOptionalPropertyTypes` | A dependency's published types force casts in the template's own code, and no local fix exists | Turn the option off |
@@ -568,7 +568,7 @@ Consequences:
 
 ## Sources
 
-All sources were accessed on 2026-12-05.
+All sources were accessed on 2026-12-05. S9 and S10 were accessed again, and S12 for the first time, on 2026-12-07.
 
 | Tag | URL | Used for |
 |---|---|---|
@@ -581,8 +581,9 @@ All sources were accessed on 2026-12-05.
 | S6 | https://nodejs.org/docs/latest/api/modules.html | `require()` of an ES module and the top-level await limit |
 | S7 | https://nodejs.org/docs/latest/api/esm.html | Mandatory file extensions in `import` |
 | S8 | https://nodejs.org/docs/latest/api/packages.html | The `types` condition first, and the hazard of the `import` and `require` conditions |
-| S9 | https://nodejs.org/dist/index.json | V8 version of Node.js 26.13.0 and 26.14.0 |
+| S9 | https://nodejs.org/dist/index.json | V8 version of Node.js 24.15.0, 26.13.0, and 26.14.0 |
 | S10 | https://registry.npmjs.org/typescript, https://registry.npmjs.org/@types/node, https://registry.npmjs.org/@typescript/typescript6, and https://registry.npmjs.org/typescript-eslint | Latest versions, and the typescript-eslint peer range |
 | S11 | The output of `tsc --all` from typescript 7.0.2, run by the spike | Allowed `module`, `moduleResolution`, and `target` values and defaults |
+| S12 | https://nodejs.org/docs/latest-v24.x/api/typescript.html | The `--experimental-transform-types` flag on the 24 line |
 
-Versions named in this record, each checked with `pnpm view <package>@<version> version` on 2026-12-05: `typescript@7.0.2`, `typescript@6.0.3`, `@typescript/typescript6@6.0.2`, `@types/node@26.6.11`, `typescript-eslint@8.74.0`, `pnpm@12.17.0`, `node@26.13.0`, `node@26.14.0`, `node@26.0.0`.
+Versions named in this record, each checked with `pnpm view <package>@<version> version` on 2026-12-05: `typescript@7.0.2`, `typescript@6.0.3`, `@typescript/typescript6@6.0.2`, `typescript-eslint@8.74.0`, `pnpm@12.17.0`, `node@26.13.0`, `node@26.14.0`, `node@26.0.0`. Checked the same way on 2026-12-07: `@types/node@24.19.4`, `node@24.15.0`.
