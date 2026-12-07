@@ -40,7 +40,7 @@ The top two are Node.js with pnpm and Node.js with npm, because Bun and Deno fai
 
 ## Spike
 
-Both spikes run in temporary directories outside the repository, and no spike code is committed. Each script exits 0 when every check holds, and the negative checks pass only when the tool rejects the stale input.
+Both spikes run in temporary directories outside the repository, and no spike code is committed. Each script exits 0 when every check holds, and each negative check passes only when the tool rejects the stale input with the error the Results table records for it.
 
 ### Node.js with pnpm
 
@@ -76,10 +76,11 @@ pnpm pack
 
 # 2. A Node pin changed without a lockfile update must fail a frozen install.
 sed -i.bak 's/"26.14.0"/"24.23.0"/' package.json
-if pnpm install --frozen-lockfile; then
+if OUT=$(pnpm install --frozen-lockfile 2>&1); then
   echo "frozen install accepted a stale lockfile"
   exit 1
 fi
+grep -q ERR_PNPM_OUTDATED_LOCKFILE <<<"$OUT" || { echo "$OUT"; exit 1; }
 mv package.json.bak package.json
 
 # 3. The consumer minimum: Node 26.13.0 loads an ES module with require(), with no flag and no warning.
@@ -109,11 +110,15 @@ pnpm install --frozen-lockfile
 test "$(pnpm run -s node-version)" = "v26.14.0"
 test "$(pnpm_config_runtime_on_fail=ignore pnpm run -s node-version)" = "v26.13.0"
 # That run drops the pinned Node.js from this copy of the lockfile, and a normal frozen install rejects the copy.
-! grep -q "runtime:26.14.0" pnpm-lock.yaml
-if pnpm install --frozen-lockfile; then
+if grep -q "runtime:26.14.0" pnpm-lock.yaml; then
+  echo "the lockfile still holds the Node pin"
+  exit 1
+fi
+if OUT=$(pnpm install --frozen-lockfile 2>&1); then
   echo "frozen install accepted a lockfile without the Node pin"
   exit 1
 fi
+grep -q ERR_PNPM_OUTDATED_LOCKFILE <<<"$OUT" || { echo "$OUT"; exit 1; }
 ```
 
 ### Node.js with npm
@@ -147,21 +152,24 @@ test "$($NPM exec -- tsc --version)" = "Version 7.0.2"
 $NPM pack
 
 # npm only checks the pins: a different npm is rejected, and nothing installs the pinned version.
-if npm ci 2>/dev/null && test "$(npm --version)" != "12.2.3"; then
+test "$(npm --version)" != "12.2.3"
+if OUT=$(npm ci 2>&1); then
   echo "an npm other than the pin was accepted"
   exit 1
 fi
+grep -q EBADDEVENGINES <<<"$OUT" || { echo "$OUT"; exit 1; }
 # A Node pin that differs from the running Node is rejected, not downloaded.
 sed -i.bak 's/"version": "[0-9.]*", "onFail": "error" },$/"version": "24.0.0", "onFail": "error" },/' package.json
-if $NPM ci 2>/dev/null; then
+if OUT=$($NPM ci 2>&1); then
   echo "npm accepted a Node other than the pin"
   exit 1
 fi
+grep -q EBADDEVENGINES <<<"$OUT" || { echo "$OUT"; exit 1; }
 ```
 
 ### Results
 
-Both scripts exited 0 on 2026-12-05 on macOS with the system Node.js 26.13.0. The pnpm script started from pnpm 12.17.0 on PATH, which switched to the pinned 12.26.0.
+Both scripts exited 0 on 2026-12-05, and again on 2026-12-07 after the negative checks were made to match their error texts, on macOS with the system Node.js 26.13.0. The pnpm script started from pnpm 12.17.0 on PATH, which switched to the pinned 12.26.0.
 
 | Observation | pnpm | npm |
 |---|---|---|
@@ -169,11 +177,11 @@ Both scripts exited 0 on 2026-12-05 on macOS with the system Node.js 26.13.0. Th
 | TypeScript 7.0.2 runs from the installed dependency | Passed | Passed |
 | Tarball packs | Passed | Passed |
 | The pinned Node.js runs while the system Node.js is 26.13.0 | Yes, `pnpm exec node -v` printed v26.14.0 | No, the pin is only compared with the running Node.js and a different one fails with `EBADDEVENGINES` |
-| A different package manager version | pnpm switches to the pinned version [S5] | Rejected, and nothing installs the pinned npm |
+| A different package manager version | pnpm switches to the pinned version [S5] | Rejected with `EBADDEVENGINES`, and nothing installs the pinned npm |
 | Pin recorded in the lockfile | Node.js `runtime:26.14.0` and pnpm `12.26.0` | Neither |
 | Stale Node.js pin against the lockfile | Frozen install fails with `ERR_PNPM_OUTDATED_LOCKFILE` | Not applicable, since the lockfile holds no Node.js pin |
 | Consumer minimum Node.js 26.13.0 loads an ES module with `require()` and prints nothing | Passed | Not repeated |
-| Scripts run on the Node.js on PATH for a minimum-version job | Only with `runtimeOnFail` set to `ignore`. Without it, `pnpm run` still runs the pinned 26.14.0 while Node.js 26.13.0 is first on PATH. With it, the run drops the Node.js pin from the lockfile, and a later frozen install fails | Not applicable |
+| Scripts run on the Node.js on PATH for a minimum-version job | Only with `runtimeOnFail` set to `ignore`. Without it, `pnpm run` still runs the pinned 26.14.0 while Node.js 26.13.0 is first on PATH. With it, the run drops the Node.js pin from the lockfile, and a later frozen install fails with `ERR_PNPM_OUTDATED_LOCKFILE` | Not applicable |
 
 Not verified:
 
