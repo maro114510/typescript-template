@@ -121,7 +121,7 @@ Findings that drive the decision:
 - `"private": true` blocks the publish step of both package managers and nothing before it, so `--dry-run` reports success on a private package.
 - The `files` field replaces the ignore files for the root [S3], so one allowlist decides the contents of the tarball, and a `.gitignore` that lists `dist` cannot remove it.
 - A test file under `src` is built into `dist` and ships, unless the build configuration excludes it. A stale file in `dist` ships, unless the build removes `dist` first. An allowlist of `dist` cannot catch either.
-- `pnpm pack` never includes the lockfile. The spike's tarball without `files` holds no `pnpm-lock.yaml`, which matches the list of files that npm ignores [S2].
+- The spike's tarball without `files` holds no `pnpm-lock.yaml`. npm's list of files that are always ignored includes it [S2].
 
 The shape that follows is ES modules only, one entry, `tsc` declarations, an allowlist, the private flag, and 26.13.0.
 
@@ -509,10 +509,9 @@ Consequences:
 
 - The skeleton Issue writes the `package.json` fields above and the `exclude` entry of `tsconfig.build.json`. This refines [T2], whose list of build settings names no `exclude`.
 - The build removes `dist` first, so a build never carries over a file from an earlier one.
-- A generated repository stays private until its owner removes the flag. The release Issue decides whether and how to remove it, and it must add a guard of its own, because `--dry-run` passes on a private package.
+- A generated repository stays private until its owner removes the flag. A guard against an accidental publish cannot be a dry run, because `--dry-run` passes on a private package.
 - A later Issue that adds a second public entry adds it to `exports` by name, and runs the checks of the spike for it. A pattern is not allowed.
 - A tool that rewrites or bundles declarations must accept the `.ts` specifiers that `tsc` emits. The build in [T3] is `tsc`, so none does today.
-- The CI Issue must run the consumer checks of this spike on the packed tarball, on the development Node.js and on the minimum, because [T1] already requires a job for the minimum.
 - The tarball's `package.json` says `"private": true`. A consumer who installs the tarball from a file or an attached release asset is unaffected, as the spike shows.
 
 ## Reversal conditions
@@ -541,13 +540,13 @@ All sources were accessed on 2026-12-07.
 | S1 | https://nodejs.org/docs/latest/api/packages.html | `exports` hides every path it does not list, `ERR_PACKAGE_PATH_NOT_EXPORTED`, `package.json` needing its own entry, and the `types` condition |
 | S2 | https://docs.npmjs.com/cli/v11/configuring-npm/package-json | `files` and the `.gitignore` fallback, the files always included and always ignored, `private`, and `engines` as advisory |
 | S3 | https://pnpm.io/cli/pack | The `files` field replaces the root `.npmignore` and `.gitignore` |
-| S4 | https://raw.githubusercontent.com/npm/cli/latest/workspaces/libnpmpublish/lib/publish.js | The `EPRIVATE` check sits in the publish function |
+| S4 | https://raw.githubusercontent.com/npm/cli/v11.20.0/workspaces/libnpmpublish/lib/publish.js | The `EPRIVATE` check sits in the publish function |
 | S5 | https://nodejs.org/docs/latest/api/typescript.html | Node.js refuses to strip types in files under `node_modules` |
 | S6 | https://nodejs.org/docs/latest/api/modules.html | `require()` of an ES module, and the top-level await limit |
 | S7 | https://www.typescriptlang.org/docs/handbook/declaration-files/publishing.html | `main` and `types` as the documented way to point at declarations |
 | S8 | https://raw.githubusercontent.com/npm/cli/v11.20.0/lib/commands/publish.js | A dry run of `npm publish` never calls the publish function. [S4] holds the check that a real publish makes |
-| S9 | The output of `tsc` 7.0.2 in the spike | `moduleResolution` set to `node10` fails with TS5108 |
+| S9 | https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/ | TypeScript 7 no longer supports `moduleResolution` set to `node10` |
 | S10 | https://pnpm.io/settings/cli | `engineStrict` is off by default, so an engines mismatch prints a notice and the install continues |
-| S11 | https://registry.npmjs.org/ with the package names named below | That each version exists |
+| S11 | https://registry.npmjs.org/typescript, https://registry.npmjs.org/@types/node, https://registry.npmjs.org/pnpm, and https://registry.npmjs.org/node | That each version named below exists |
 
 Versions named in this record, each checked with `pnpm view <package>@<version> version` on 2026-12-07: `typescript@7.0.2`, `typescript@6.0.3`, `typescript@5.9.3`, `typescript@5.4.5`, `typescript@5.0.4`, `@types/node@26.6.11`, `pnpm@12.26.0`, `pnpm@12.17.0`, `node@26.13.0`, `node@24.23.0`.
