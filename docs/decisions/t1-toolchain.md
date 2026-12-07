@@ -733,7 +733,7 @@ Consequences:
 - Eight tools are installed and configured separately, and the aggregate check script of the skeleton Issue is the one entry point that runs them in order.
 - Oxfmt output can change on an upgrade, because it releases weekly below 1.0. Upgrades go through a reviewed change that reformats the repository.
 - Type-aware lint results can change on an upgrade of `oxlint` or `oxlint-tsgolint`, because Oxlint documents the feature as outside semantic versioning [S7].
-- With its default options, `eslint/no-unused-vars` skips a parameter that comes before the last used one, and a parameter whose name starts with `_` [S20]. `noUnusedParameters` would report the first of these.
+- With its default options, `eslint/no-unused-vars` skips a parameter that comes before the last used one, and a parameter whose name starts with `_` [S20]. `noUnusedParameters` would report the first of these [S21].
 
 ## Reversal conditions
 
@@ -751,7 +751,7 @@ Consequences:
 
 ## Sources
 
-All sources were accessed on 2026-12-06, except S20, accessed on 2026-12-07.
+All sources were accessed on 2026-12-06, except S20 and S21, accessed on 2026-12-07.
 
 | Tag | URL | Accessed | Used for |
 |---|---|---|---|
@@ -777,5 +777,6 @@ All sources were accessed on 2026-12-06, except S20, accessed on 2026-12-07.
 | S18 | https://registry.npmjs.org/ with the package names named in this record, among them oxfmt, oxlint, oxlint-tsgolint, vite-plus, vitest, knip, lefthook, typescript-eslint, ts-prune | 2026-12-06 | Latest versions, peer ranges, release dates, and the `postinstall` script of lefthook |
 | S19 | https://oxc.rs/docs/guide/usage/formatter/unsupported-features.html | 2026-12-06 | The default print width of Oxfmt against Prettier |
 | S20 | https://oxc.rs/docs/guide/usage/linter/rules/eslint/no-unused-vars.html | 2026-12-07 | `eslint/no-unused-vars` being on by default, and its default handling of parameters |
+| S21 | https://www.typescriptlang.org/tsconfig/noUnusedParameters.html | 2026-12-07 | `noUnusedParameters` reporting every unused parameter except one whose name starts with `_` |
 
 Versions named in this record, each checked with `pnpm view <package>@<version> version` on 2026-12-06: `typescript@7.0.2`, `typescript@6.0.3`, `@typescript/typescript6@6.0.2`, `@types/node@26.6.11`, `oxfmt@0.81.0`, `oxlint@1.96.0`, `oxlint-tsgolint@7.0.2009`, `vite-plus@1.9.0`, `tsrs@7.1.0-beta.tsrs7`, `vitest@5.1.2`, `@vitest/coverage-v8@5.1.2`, `@vitest/coverage-istanbul@5.1.2`, `knip@6.52.0`, `ts-prune@0.10.3`, `lefthook@2.3.1`, `husky@9.1.7`, `@commitlint/cli@21.3.0`, `@commitlint/config-conventional@21.3.0`, `prettier@3.10.2`, `@biomejs/biome@2.6.10`, `eslint@10.16.0`, `typescript-eslint@8.74.0`, `tsdown@0.23.8`, `pnpm@12.17.0`, `pnpm@12.26.0`, `node@26.13.0`, `node@26.14.0`.
