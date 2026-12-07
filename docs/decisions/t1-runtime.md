@@ -45,13 +45,12 @@ Consumers run the package on their own Node.js, so the minimum is compared apart
 | Criterion | 26.13.0 | 24.15.0 | 24.11.0 | 22.13.0 | 22.12.0 |
 |---|---|---|---|---|---|
 | What the release is | First LTS release of 26, on 2026-10-28 [S1] | First 24 release where `require()` of an ES module is no longer experimental [S18], on 2026-04-15 [S1] | First LTS release of 24, on 2025-10-28 [S1] | First 22 release where `require()` of an ES module prints no warning [S19], on 2025-01-06 [S1] | First 22 release where `require()` of an ES module needs no flag [S19], on 2024-12-02 [S1] |
-| Phase of the line on 2026-12-07 | Active LTS [S1] | Maintenance LTS since 2026-10-20 [S1] | Same as 24.15.0 | Maintenance LTS since 2025-10-21 [S1] | Same as 22.13.0 |
 | End of life of the line | 2029-04-30 [S1] | 2028-04-30 [S1] | 2028-04-30 [S1] | 2027-04-30 [S1] | 2027-04-30 [S1] |
 | `require()` of an ES module | Stable [S4] | Stable [S18] | Release candidate, with no warning [S18] | Release candidate, with no warning [S19] | Release candidate, with an `ExperimentalWarning` [S19] |
-| Type stripping | Stable [S3] | Stable since 24.12.0 [S20] | Enabled by default with no warning, and stable only from 24.12.0 [S20] | Behind a flag until 22.18.0, and a release candidate after it [S21] | Same as 22.13.0 |
+| Type stripping | Stable [S3] | Stable since 24.12.0 [S20] | Enabled by default with no warning, and stable only from 24.12.0 [S20] | Behind a flag until 22.18.0, and a release candidate after it [S21] | Behind a flag until 22.18.0, and a release candidate after it [S21] |
 | V8 | 14.6 [S1] | 13.6 [S1] | 13.6 [S1] | 12.4 [S1] | 12.4 [S1] |
 | Spike: `require()` of an ES module prints nothing | Passed | Passed | Passed | Passed | Failed with the warning |
-| Spike: the ES2025 syntax and library calls that [t1-typescript.md](t1-typescript.md) targets run | Passed | Passed | Passed | Failed. A duplicate named capture group is a syntax error | Failed, same error |
+| Spike: the ES2025 syntax and library calls that [t1-typescript.md](t1-typescript.md) targets run | Passed | Passed | Passed | Failed. A duplicate named capture group is a syntax error | Failed. A duplicate named capture group is a syntax error |
 
 Findings that drive the choice:
 
@@ -274,7 +273,7 @@ Adopting Vite+ later is not a reversal.
 
 ## Sources
 
-All sources were accessed on 2026-12-04 or 2026-12-05. S1 was accessed again, and S18 to S21 for the first time, on 2026-12-07.
+All sources were accessed on 2026-12-04 or 2026-12-05. S1, S3, and S4 were accessed again, and S18 to S21 for the first time, on 2026-12-07. The Consumer minimum comparison cites only these.
 
 | Tag | URL | Used for |
 |---|---|---|
