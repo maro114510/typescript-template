@@ -54,7 +54,7 @@ The criteria come from the Issue and from the Epic: one tool per duty, the offic
 
 | Duty | Chosen | Why it beats the others |
 |---|---|---|
-| Format | Oxfmt | On the file types the template holds, Oxfmt and Prettier produce identical output in the spike. Oxfmt claims about 99% agreement with Prettier on its conformance suite and builds in import sorting and `package.json` field sorting [S8]. Biome is a second formatter next to a linter that Oxlint already provides |
+| Format | Oxfmt | On the ts, yml, md, and `tsconfig.json` files of the spike, Oxfmt and Prettier produce identical output. On `package.json` they differ: Oxfmt sorts the keys by default and Prettier keeps their order, and with `sortPackageJson` off Oxfmt matches Prettier [S20]. Oxfmt claims about 99% agreement with Prettier on its conformance suite and builds in import sorting and `package.json` field sorting [S8]. Biome is a second formatter next to a linter that Oxlint already provides |
 | Lint | Oxlint with oxlint-tsgolint | It is the only candidate with stable type-aware rules and no alias. Oxlint supports 60 of the 62 type-aware rules of typescript-eslint [S6]. Biome gates its floating-promise rule behind the nursery group [S9]. ESLint needs the alias because of the peer range |
 | Type check | `tsc` | Fixed by the Issue and by [T2] |
 | Test | Vitest | It runs TypeScript directly, gates coverage, and checks types with `vitest run --typecheck`, which the spike shows Vitest printing as experimental. The `node:test` runner is stable, and its coverage is Stability 1, experimental [S11] |
@@ -514,7 +514,7 @@ JSON
   printf 'export async function f(): Promise<number> {\n  return 1;\n}\nexport function g(): void {\n  f();\n}\n' > "$1/src/floating.ts"
 }
 
-# 1. Formatter: Oxfmt and Prettier produce the same files for the file types the template holds.
+# 1. Formatter: Oxfmt and Prettier on the file types the template holds, package.json among them.
 mkdir fmt
 cd fmt
 cat > package.json <<'JSON'
@@ -544,14 +544,32 @@ jobs:
 YAML
 printf '# Title\n\n*  item one\n*  item two\n\n| a | b |\n|--|--|\n| 1 | 2222 |\n' > in/README.md
 printf '{"a":1,"b":[1,2,3],\n"c":{"d":null}}\n' > in/tsconfig.json
+cat > in/package.json <<'JSON'
+{"version":"0.0.0","name":"sample","private":true,"type":"module",
+"scripts":{"test":"vitest run","build":"tsc"},
+"devDependencies":{"vitest":"5.1.2","typescript":"7.0.2","@types/node":"26.6.11"}}
+JSON
+echo '{ "sortPackageJson": false }' > unsorted.json
 cp -R in out-oxfmt
+cp -R in out-oxfmt-unsorted
 cp -R in out-prettier
 (cd out-oxfmt && ../node_modules/.bin/oxfmt . > /dev/null)
+(cd out-oxfmt-unsorted && ../node_modules/.bin/oxfmt -c ../unsorted.json . > /dev/null)
 (cd out-prettier && ../node_modules/.bin/prettier --write . > /dev/null)
 ! diff -rq in out-oxfmt > /dev/null # both tools rewrote the input
 ! diff -rq in out-prettier > /dev/null
-diff -r out-oxfmt out-prettier
-echo "Oxfmt and Prettier output is identical on ts, yml, md, and json"
+diff -r -x package.json out-oxfmt out-prettier
+echo "Oxfmt and Prettier output is identical on ts, yml, md, and tsconfig.json"
+# package.json: with its defaults Oxfmt sorts the keys, and Prettier keeps the order it was given.
+test "$(sed -n 2p out-oxfmt/package.json)" = '  "name": "sample",'
+test "$(sed -n 2p out-prettier/package.json)" = '  "version": "0.0.0",'
+test "$(grep -A1 '"devDependencies"' out-oxfmt/package.json | tail -1)" = '    "@types/node": "26.6.11",'
+test "$(grep -A1 '"devDependencies"' out-prettier/package.json | tail -1)" = '    "vitest": "5.1.2",'
+echo "Oxfmt sorts the package.json keys, and Prettier keeps their order"
+diff out-oxfmt-unsorted/package.json out-prettier/package.json
+echo "Oxfmt with sortPackageJson off matches Prettier on package.json"
+node_modules/.bin/prettier --check out-oxfmt/package.json > /dev/null
+echo "Prettier accepts the package.json that Oxfmt sorted"
 cd "$ROOT"
 
 # 2. Linter: ESLint with typescript-eslint, on TypeScript 7 alone and with the 6 alias.
@@ -630,7 +648,7 @@ echo "all checks passed"
 
 ### Results
 
-All three scripts exited 0 on 2026-12-06 on macOS arm64 with Node.js 26.13.0, the consumer minimum from [T1], and pnpm 12.17.0 from `PATH`.
+All three scripts exited 0 on 2026-12-06 on macOS arm64 with Node.js 26.13.0, the consumer minimum from [T1], and pnpm 12.17.0 from `PATH`. The screening script, with its `package.json` fixture added, exited 0 again on 2026-12-07 on the same setup.
 
 | Observation | Separate tools | Vite+ |
 |---|---|---|
@@ -653,7 +671,10 @@ The screening script:
 
 | Observation | Result |
 |---|---|
-| Oxfmt and Prettier format the template's ts, yml, md, and json files | Identical output |
+| Oxfmt and Prettier format the template's ts, yml, md, and `tsconfig.json` files | Identical output |
+| Oxfmt and Prettier format a `package.json` with their defaults | Different output. Oxfmt moves `name` before `version` and sorts `devDependencies`, and Prettier keeps the order it was given |
+| Oxfmt with `sortPackageJson` off formats the same `package.json` | Identical to Prettier |
+| Prettier checks the `package.json` that Oxfmt sorted | Accepts it unchanged |
 | ESLint with typescript-eslint on TypeScript 7.0.2 alone | Cannot run the type-aware rules |
 | The same with `typescript` aliased to `@typescript/typescript6` | Reports the floating promise, and `tsc` still prints 7.0.2 |
 | Biome with its default rules | Accepts the floating promise |
@@ -728,7 +749,7 @@ Consequences:
 | Decision | Reverse or revisit when | Move to |
 |---|---|---|
 | Separate tools instead of Vite+ | The version pairing of `oxlint` and `oxlint-tsgolint` breaks an upgrade twice within six months, or Vite+ moves its type-aware backend to a non-beta release, drops the deprecation of its declaration path on the pinned compiler, and the `vite-plus/test` import is optional | Vite+, through its migration command, with a new spike |
-| Oxfmt | An upgrade changes the output on the files of the template in two consecutive releases with no option to keep the old output, or Oxfmt publishes no release for 180 days | Prettier, which the spike shows identical on the template's file types |
+| Oxfmt | An upgrade changes the output on the files of the template in two consecutive releases with no option to keep the old output, or Oxfmt publishes no release for 180 days | Prettier. The spike shows it identical to Oxfmt on the ts, yml, md, and `tsconfig.json` files, and accepting the `package.json` that Oxfmt sorted unchanged. After the move, Prettier keeps the `package.json` keys in the order they are written and no longer sorts them |
 | Oxlint with oxlint-tsgolint | Type-aware rules the template needs are missing from Oxlint, or Biome promotes `noFloatingPromises` out of the nursery group and covers the template's rules | Biome, or ESLint with the 6 alias of [T2] |
 | `tsc` as the build | A consumer needs a bundled single file or a CommonJS build, which the artifact decision records | tsdown, once its declaration generator supports the pinned compiler without a deprecation |
 | Vitest | A release breaks the `--typecheck` mode or the V8 provider on the pinned compiler, with no fix within 30 days | `node:test`, once its coverage leaves the experimental stage |
@@ -738,7 +759,7 @@ Consequences:
 
 ## Sources
 
-All sources were accessed on 2026-12-06.
+All sources were accessed on 2026-12-06, except S20, accessed on 2026-12-07.
 
 | Tag | URL | Accessed | Used for |
 |---|---|---|---|
@@ -763,5 +784,6 @@ All sources were accessed on 2026-12-06.
 | S17 | https://tsdown.dev/options/dts | 2026-12-06 | The `typescript` package for declaration files |
 | S18 | https://registry.npmjs.org/ with the package names named in this record, among them oxfmt, oxlint, oxlint-tsgolint, vite-plus, vitest, knip, lefthook, typescript-eslint, ts-prune | 2026-12-06 | Latest versions, peer ranges, release dates, and the `postinstall` script of lefthook |
 | S19 | https://oxc.rs/docs/guide/usage/formatter/unsupported-features.html | 2026-12-06 | The default print width of Oxfmt against Prettier |
+| S20 | https://oxc.rs/docs/guide/usage/formatter/config-file-reference.html | 2026-12-07 | The `sortPackageJson` option of Oxfmt and its default of `true` |
 
 Versions named in this record, each checked with `pnpm view <package>@<version> version` on 2026-12-06: `typescript@7.0.2`, `typescript@6.0.3`, `@typescript/typescript6@6.0.2`, `@types/node@26.6.11`, `oxfmt@0.81.0`, `oxlint@1.96.0`, `oxlint-tsgolint@7.0.2009`, `vite-plus@1.9.0`, `tsrs@7.1.0-beta.tsrs7`, `vitest@5.1.2`, `@vitest/coverage-v8@5.1.2`, `@vitest/coverage-istanbul@5.1.2`, `knip@6.52.0`, `ts-prune@0.10.3`, `lefthook@2.3.1`, `husky@9.1.7`, `@commitlint/cli@21.3.0`, `@commitlint/config-conventional@21.3.0`, `prettier@3.10.2`, `@biomejs/biome@2.6.10`, `eslint@10.16.0`, `typescript-eslint@8.74.0`, `tsdown@0.23.8`, `pnpm@12.17.0`, `pnpm@12.26.0`, `node@26.13.0`, `node@26.14.0`.
