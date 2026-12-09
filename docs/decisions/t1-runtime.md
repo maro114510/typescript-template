@@ -34,7 +34,8 @@ Findings that drive the decision:
 - Node.js runs TypeScript files that hold only erasable syntax, and type stripping is stable since Node.js 24.12.0 and 25.2.0 [S3]. TypeScript 7.0 is the native port of the compiler [S10], and its npm package declares `engines.node` of `>=16.20.0` [S16]. Neither changes the runtime choice.
 - `require()` of an ES module is no longer experimental since Node.js 25.4.0 [S4], so on Node.js 26 a package that ships ES modules reaches CommonJS consumers with no flag and no warning.
 - Node.js 26.13.0 is the first release of Node.js 26 as LTS, on 2026-10-28 [S1].
-- Vite+ is a layer above the runtime and package manager, not a replacement. It reads `packageManager` and defaults to pnpm when no declaration exists [S12]. Adopting it later does not reverse this decision.
+- Vite+ reads `packageManager` and defaults to pnpm when no declaration exists [S12]. Its environment management, `vp env`, belongs to the global CLI and is not included in the project-local `vite-plus` package [S18].
+- `vp env` manages one Node.js runtime and one package manager, and reads the Node.js version from `.node-version` first [S18]. When both pnpm and Vite+ manage Node.js, the Vite+ guide recommends setting `runtimeOnFail` and `pmOnFail` to `ignore`, which stops pnpm from installing the pinned Node.js and from switching to the pinned pnpm [S18]. That switches off the pin mechanism this record decides on, so adopting Vite+ environment management reverses the pinning method.
 
 The top two are Node.js with pnpm and Node.js with npm, because Bun and Deno fail the first criterion and Vite+ runs on whichever of the two is chosen.
 
@@ -224,15 +225,16 @@ Consequences:
 |---|---|---|
 | pnpm as package manager | pnpm publishes no release for 180 days, or a pnpm release removes `packageManager` or `devEngines.runtime` with `onFail: download`, or the pinned pnpm fails to install on a CI runner for two consecutive weeks | npm, with the pin checks of `devEngines` and a separate Node.js installer |
 | pnpm as package manager | npm itself installs the pinned Node.js and the pinned npm from `package.json`, so the extra tool no longer buys the pin | npm |
+| Pinning method | The project adopts Vite+ environment management, `vp env`, with the `runtimeOnFail: ignore` and `pmOnFail: ignore` settings that the Vite+ guide recommends for that case [S18] | Vite+ owns the Node.js pin and the pnpm pin through `vp env pin`, and pnpm installs neither, with a new spike |
 | Node.js as runtime | The template's consumers are mainly Bun or Deno users, and the missing Node.js APIs listed in [S13] and [S14] no longer apply to the template's code, and a spike of the same shape as above passes on that runtime | Bun or Deno |
 | Minimum Node.js 26.13.0 | Node.js 26 reaches end of life on 2029-04-30, or a dependency raises its minimum above 26.13.0 | Raise to the first LTS release of the newest Active LTS line, in a major version of the template |
 | Development Node.js 26.14.0 | A new Node.js line becomes Active LTS, or Node.js 26 leaves Active LTS on 2027-10-20 [S1] | The newest Active LTS line |
 
-Adopting Vite+ later is not a reversal.
+Adopting only the project-local `vite-plus` package for the toolchain is not a reversal, because that package does not include `vp env` [S18].
 
 ## Sources
 
-All sources were accessed on 2026-12-04 or 2026-12-05.
+S1 to S17 were accessed on 2026-12-04 or 2026-12-05, and S18 on 2026-12-07.
 
 | Tag | URL | Used for |
 |---|---|---|
@@ -253,5 +255,6 @@ All sources were accessed on 2026-12-04 or 2026-12-05.
 | S15 | https://github.com/pnpm/action-setup and https://github.com/actions/setup-node/blob/main/docs/advanced-usage.md | How CI installs pnpm and reads a Node.js version from `package.json` |
 | S16 | https://registry.npmjs.org/pnpm, https://registry.npmjs.org/npm, https://registry.npmjs.org/vite-plus, and https://registry.npmjs.org/typescript | Latest versions and the `engines` fields of npm 12.2.3, vite-plus 1.9.0, and typescript 7.0.2 |
 | S17 | https://docs.renovatebot.com/modules/manager/npm/ | Dependency types that Renovate updates in `package.json` |
+| S18 | https://viteplus.dev/guide/env | `vp env` as part of the global CLI, its Node.js selection order, and the recommended `runtimeOnFail` and `pmOnFail` settings when pnpm and Vite+ both manage Node.js |
 
 Versions named in this record, each checked with `pnpm view <package>@<version> version` on 2026-12-05: `node@26.14.0`, `node@24.23.0`, `node@26.13.0`, `pnpm@12.26.0`, `npm@12.2.3`, `typescript@7.0.2`, `vite-plus@1.9.0`, `bun@1.4.5`, `deno@2.9.6`.
