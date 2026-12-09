@@ -54,7 +54,7 @@ The criteria come from the Issue and from the Epic: one tool per duty, the offic
 
 | Duty | Chosen | Why it beats the others |
 |---|---|---|
-| Format | Oxfmt | On the ts, yml, md, and `tsconfig.json` files of the spike, Oxfmt and Prettier produce identical output. On `package.json` they differ: Oxfmt sorts the keys by default and Prettier keeps their order, and with `sortPackageJson` off Oxfmt matches Prettier [S20]. Oxfmt claims about 99% agreement with Prettier on its conformance suite and builds in import sorting and `package.json` field sorting [S8]. Biome is a second formatter next to a linter that Oxlint already provides |
+| Format | Oxfmt | On the ts, yml, md, and `tsconfig.json` files of the spike, Oxfmt and Prettier produce identical output. On `package.json` they differ: Oxfmt sorts the keys by default and Prettier keeps their order, and with `sortPackageJson` off Oxfmt matches Prettier [S22]. Oxfmt claims about 99% agreement with Prettier on its conformance suite and builds in import sorting and `package.json` field sorting [S8]. Biome is a second formatter next to a linter that Oxlint already provides |
 | Lint | Oxlint with oxlint-tsgolint | It is the only candidate with stable type-aware rules and no alias. Oxlint supports 60 of the 62 type-aware rules of typescript-eslint [S6]. Biome gates its floating-promise rule behind the nursery group [S9]. ESLint needs the alias because of the peer range |
 | Type check | `tsc` | Fixed by the Issue and by [T2] |
 | Test | Vitest | It runs TypeScript directly, gates coverage, and checks types with `vitest run --typecheck`, which the spike shows Vitest printing as experimental. The `node:test` runner is stable, and its coverage is Stability 1, experimental [S11] |
@@ -152,7 +152,7 @@ cat > tsconfig.build.json <<'JSON'
   "exclude": ["src/**/*.test.ts"]
 }
 JSON
-echo '{ "options": { "typeAware": true }, "rules": { "typescript/no-floating-promises": "error" } }' > .oxlintrc.json
+echo '{ "options": { "typeAware": true }, "rules": { "typescript/no-floating-promises": "error", "eslint/no-unused-vars": "error" } }' > .oxlintrc.json
 echo '{ "entry": ["src/index.ts"], "project": ["src/**/*.ts"] }' > knip.json
 echo 'export default { extends: ["@commitlint/config-conventional"] };' > commitlint.config.js
 cat > lefthook.yml <<'YAML'
@@ -219,6 +219,15 @@ printf 'export async function f(): Promise<number> { return 1; }\nexport functio
 pnpm run -s typecheck > /dev/null # the compiler accepts it
 fails "type-aware lint" "no-floating-promises" pnpm run -s lint
 rm src/floating.ts
+
+printf 'export function f(unusedParameter: number): number {\n  const unusedLocal = 1;\n  return 0;\n}\n' > src/unused.ts
+pnpm run -s typecheck > /dev/null # the compiler accepts it, because t1-typescript.md turns noUnusedLocals and noUnusedParameters off
+echo '{}' > default.oxlintrc.json
+pnpm exec oxlint -c default.oxlintrc.json src/unused.ts > /dev/null # by default the rule only warns, and a warning exits 0
+rm default.oxlintrc.json
+fails "unused local" "unusedLocal" pnpm run -s lint
+fails "unused parameter" "unusedParameter" pnpm run -s lint
+rm src/unused.ts
 
 cat > src/failing.test.ts <<'TS'
 import { expect, test } from "vitest";
@@ -648,7 +657,7 @@ echo "all checks passed"
 
 ### Results
 
-All three scripts exited 0 on 2026-12-06 on macOS arm64 with Node.js 26.13.0, the consumer minimum from [T1], and pnpm 12.17.0 from `PATH`. The screening script, with its `package.json` fixture added, exited 0 again on 2026-12-07 on the same setup.
+All three scripts exited 0 on 2026-12-06, and again on 2026-12-07 after the unused-name check was added to the first, on macOS arm64 with Node.js 26.13.0, the consumer minimum from [T1], and pnpm 12.17.0 from `PATH`. The screening script, with its `package.json` fixture added, exited 0 again on 2026-12-07 on the same setup.
 
 | Observation | Separate tools | Vite+ |
 |---|---|---|
@@ -656,6 +665,7 @@ All three scripts exited 0 on 2026-12-06 on macOS arm64 with Node.js 26.13.0, th
 | Format rejects a misformatted file | Passed | Passed |
 | `tsc` rejects a type error while the linter stays quiet about it | Passed | Passed, with `typeCheck` off |
 | Type-aware lint rejects a floating promise that `tsc` accepts | Passed | Passed |
+| Lint rejects an unused local and an unused parameter that `tsc` accepts | Passed, with `eslint/no-unused-vars` set to `error` | Not run |
 | A failing test is rejected | Passed | Passed |
 | A coverage threshold rejects an untested function | Passed | Passed |
 | Dead code rejects an unused file | Passed | Passed |
@@ -734,6 +744,7 @@ Why this one:
 Constraints that keep one tool per duty:
 
 - `oxlint` runs with `options.typeAware` set to true and `options.typeCheck` unset. `tsrs` is not installed, so the backend stays oxlint-tsgolint. A type error comes from `tsc` alone.
+- `oxlint` sets `eslint/no-unused-vars` to `error`. The rule is on by default [S20], and the spike shows that by default it only warns and exits 0. With `error`, an unused local or parameter fails the lint gate. [T2] turns `noUnusedLocals` and `noUnusedParameters` off, so Oxlint is the only reporter of unused names.
 - The decorator gate that [T2] asks for runs `node --check` on every source file. The compiler and the linter accept a decorator, and that command rejects it.
 - `pnpm-workspace.yaml` sets `allowBuilds` to false for `lefthook`, so installing writes no hook. A developer runs `lefthook install` to opt in.
 - No tool other than the one named for a duty is added for that duty. A second reporter of the same defect needs a new decision record.
@@ -743,6 +754,7 @@ Consequences:
 - Eight tools are installed and configured separately, and the aggregate check script of the skeleton Issue is the one entry point that runs them in order.
 - Oxfmt output can change on an upgrade, because it releases weekly below 1.0. Upgrades go through a reviewed change that reformats the repository.
 - Type-aware lint results can change on an upgrade of `oxlint` or `oxlint-tsgolint`, because Oxlint documents the feature as outside semantic versioning [S7].
+- With its default options, `eslint/no-unused-vars` skips a parameter that comes before the last used one, and a parameter whose name starts with `_` [S20]. `noUnusedParameters` would report the first of these [S21].
 
 ## Reversal conditions
 
@@ -751,6 +763,7 @@ Consequences:
 | Separate tools instead of Vite+ | The version pairing of `oxlint` and `oxlint-tsgolint` breaks an upgrade twice within six months, or Vite+ moves its type-aware backend to a non-beta release, drops the deprecation of its declaration path on the pinned compiler, and the `vite-plus/test` import is optional | Vite+, through its migration command, with a new spike |
 | Oxfmt | An upgrade changes the output on the files of the template in two consecutive releases with no option to keep the old output, or Oxfmt publishes no release for 180 days | Prettier. The spike shows it identical to Oxfmt on the ts, yml, md, and `tsconfig.json` files, and accepting the `package.json` that Oxfmt sorted unchanged. After the move, Prettier keeps the `package.json` keys in the order they are written and no longer sorts them |
 | Oxlint with oxlint-tsgolint | Type-aware rules the template needs are missing from Oxlint, or Biome promotes `noFloatingPromises` out of the nursery group and covers the template's rules | Biome, or ESLint with the 6 alias of [T2] |
+| Oxlint as the only reporter of unused names | Oxlint drops `eslint/no-unused-vars`, or the rule at `error` stops failing the spike's unused local or parameter | `noUnusedLocals` and `noUnusedParameters` on in [T2], with `eslint/no-unused-vars` off |
 | `tsc` as the build | A consumer needs a bundled single file or a CommonJS build, which the artifact decision records | tsdown, once its declaration generator supports the pinned compiler without a deprecation |
 | Vitest | A release breaks the `--typecheck` mode or the V8 provider on the pinned compiler, with no fix within 30 days | `node:test`, once its coverage leaves the experimental stage |
 | Knip | Knip publishes no release for 180 days, or reports a defect that its maintainers confirm on the pinned compiler with no fix within 30 days | A tool that finds unused files, exports, and dependencies, chosen by a new record |
@@ -759,7 +772,7 @@ Consequences:
 
 ## Sources
 
-All sources were accessed on 2026-12-06, except S20, accessed on 2026-12-07.
+All sources were accessed on 2026-12-06, except S20, S21, and S22, accessed on 2026-12-07.
 
 | Tag | URL | Accessed | Used for |
 |---|---|---|---|
@@ -784,6 +797,8 @@ All sources were accessed on 2026-12-06, except S20, accessed on 2026-12-07.
 | S17 | https://tsdown.dev/options/dts | 2026-12-06 | The `typescript` package for declaration files |
 | S18 | https://registry.npmjs.org/ with the package names named in this record, among them oxfmt, oxlint, oxlint-tsgolint, vite-plus, vitest, knip, lefthook, typescript-eslint, ts-prune | 2026-12-06 | Latest versions, peer ranges, release dates, and the `postinstall` script of lefthook |
 | S19 | https://oxc.rs/docs/guide/usage/formatter/unsupported-features.html | 2026-12-06 | The default print width of Oxfmt against Prettier |
-| S20 | https://oxc.rs/docs/guide/usage/formatter/config-file-reference.html | 2026-12-07 | The `sortPackageJson` option of Oxfmt and its default of `true` |
+| S20 | https://oxc.rs/docs/guide/usage/linter/rules/eslint/no-unused-vars.html | 2026-12-07 | `eslint/no-unused-vars` being on by default, and its default handling of parameters |
+| S21 | https://www.typescriptlang.org/tsconfig/noUnusedParameters.html | 2026-12-07 | `noUnusedParameters` reporting every unused parameter except one whose name starts with `_` |
+| S22 | https://oxc.rs/docs/guide/usage/formatter/config-file-reference.html | 2026-12-07 | The `sortPackageJson` option of Oxfmt and its default of `true` |
 
 Versions named in this record, each checked with `pnpm view <package>@<version> version` on 2026-12-06: `typescript@7.0.2`, `typescript@6.0.3`, `@typescript/typescript6@6.0.2`, `@types/node@26.6.11`, `oxfmt@0.81.0`, `oxlint@1.96.0`, `oxlint-tsgolint@7.0.2009`, `vite-plus@1.9.0`, `tsrs@7.1.0-beta.tsrs7`, `vitest@5.1.2`, `@vitest/coverage-v8@5.1.2`, `@vitest/coverage-istanbul@5.1.2`, `knip@6.52.0`, `ts-prune@0.10.3`, `lefthook@2.3.1`, `husky@9.1.7`, `@commitlint/cli@21.3.0`, `@commitlint/config-conventional@21.3.0`, `prettier@3.10.2`, `@biomejs/biome@2.6.10`, `eslint@10.16.0`, `typescript-eslint@8.74.0`, `tsdown@0.23.8`, `pnpm@12.17.0`, `pnpm@12.26.0`, `node@26.13.0`, `node@26.14.0`.
