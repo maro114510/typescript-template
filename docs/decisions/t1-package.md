@@ -1,6 +1,6 @@
 # T1: Package artifact and consumer contract
 
-Status: decided on 2026-12-07. On 2026-12-07 [T1] lowered the consumer minimum to Node.js 24.15.0, and [T2] moved `@types/node` to 24.19.4. Where this record names Node.js 26.13.0 as the consumer minimum or `@types/node` 26.6.11, [T1] and [T2] take precedence. The spike below ran only on Node.js 26.13.0 with `@types/node` 26.6.11, and was not repeated on the lowered minimum, so its consumer below the minimum, on Node.js 24.23.0, is inside the lowered range.
+Status: decided on 2026-12-07. On 2026-12-07 [T1] lowered the consumer minimum to Node.js 24.15.0, and [T2] moved `@types/node` to 24.19.4. Where this record names Node.js 26.13.0 as the consumer minimum or `@types/node` 26.6.11, [T1] and [T2] take precedence. The spike below ran only on Node.js 26.13.0 with `@types/node` 26.6.11, and was not repeated on the lowered minimum. Its check of a consumer below the minimum used Node.js 24.23.0, which is no longer below it.
 
 Every external claim below carries a source tag such as [S1]. The Sources section maps each tag to a URL and the date it was accessed. Three records of this repository are cited by tag: the runtime, package manager, and Node.js versions from [docs/decisions/t1-runtime.md](t1-runtime.md) as [T1], the compiler and its settings from [docs/decisions/t1-typescript.md](t1-typescript.md) as [T2], and the tool per duty from [docs/decisions/t1-toolchain.md](t1-toolchain.md) as [T3].
 
