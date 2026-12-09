@@ -529,7 +529,7 @@ Strictness options, each with its reason:
 | `verbatimModuleSyntax` | `true` | Node.js cannot know whether an import names a type, so an import without `type` is a runtime error. The option makes the compiler report it, and it implies `isolatedModules` [S3] [S5] | A type imported as a value fails with TS1484, and a type re-exported as a value fails with TS1205 |
 | `erasableSyntaxOnly` | `true` | Source stays runnable by Node.js type stripping and by any tool that erases types [S3] [S5] | Seven constructs fail with TS1294 |
 | `rewriteRelativeImportExtensions` | `true` | Node.js needs the extension in a relative import [S7], and this keeps the source runnable as written while the build emits `.js` [S5] | An extensionless relative import fails with TS2835 |
-| `noUnusedLocals`, `noUnusedParameters` | `false` | The linter in a later Issue reports unused names with the editor in mind. Two reporters would duplicate each other. This is not a soundness check | An unused local and parameter type-check |
+| `noUnusedLocals`, `noUnusedParameters` | `false` | Oxlint reports unused names, and its `eslint/no-unused-vars` rule set to `error` fails CI on an unused local and an unused parameter [T2]. Two reporters would duplicate each other. This is not a soundness check | An unused local and parameter type-check |
 | `noPropertyAccessFromIndexSignature` | `false` | It changes how a property is written, not what the type says, because `noUncheckedIndexedAccess` already adds `undefined` | Dot access on an index signature type-checks |
 | `skipLibCheck` | `false` | Declaration files of dependencies are checked, and the spike is clean with `@types/node`. Turning it on hides the errors of a broken dependency | The spike type-checks with it off |
 | `types` | `["node"]` | TypeScript 7 loads no `@types` package by default [S1] | An empty list fails with TS2304 |
@@ -563,7 +563,7 @@ Consequences:
 | `target` and `lib` at `es2025` | The consumer minimum rises to a Node.js that runs a newer level, and the spike passes on it | The newest named level the minimum runs |
 | `erasableSyntaxOnly` | A feature the template must support needs an enum, a namespace with values, a parameter property, or a decorator, and Node.js adds no transform for it | A transforming runner or build, and drop the option |
 | `exactOptionalPropertyTypes` | A dependency's published types force casts in the template's own code, and no local fix exists | Turn the option off |
-| `noUnusedLocals` and `noUnusedParameters` off | The linter the template adopts does not report unused names | Turn both on |
+| `noUnusedLocals` and `noUnusedParameters` off | Oxlint drops `eslint/no-unused-vars`, or the rule at `error` stops failing the unused local or parameter in the spike of [T2] | Turn both on, and turn `eslint/no-unused-vars` off |
 | `skipLibCheck` off | A dependency ships declarations that fail the check, and the maintainers do not fix them | Turn it on |
 
 ## Sources
@@ -573,6 +573,7 @@ All sources were accessed on 2026-12-05.
 | Tag | URL | Used for |
 |---|---|---|
 | T1 | docs/decisions/t1-runtime.md in this repository | Runtime, package manager, consumer minimum, and pinning rules |
+| T2 | docs/decisions/t1-toolchain.md in this repository | The linter, and the rule that fails CI on unused names |
 | S1 | https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/ | TypeScript 7 defaults, hard errors for deprecated settings, no compiler API, the side-by-side package, unsupported embedded languages, build times |
 | S2 | https://devblogs.microsoft.com/typescript/announcing-typescript-6-0/ | TypeScript 6 as the last JavaScript-based release, and the deprecations |
 | S3 | https://www.typescriptlang.org/tsconfig/ | Meaning of each option, the `isolatedModules` default under `verbatimModuleSyntax`, strict upgrades |
