@@ -79,6 +79,7 @@ Findings that drive the decision:
 - `nodenext` is the only module setting of TypeScript 7.0.2 that follows the Node.js release line beyond Node.js 20 [S4]. `node20` is fixed.
 - Node.js 26.13.0 and 26.14.0 embed V8 14.6, and Node.js 24.15.0 embeds V8 13.6 [S9]. The spike runs ES2025 syntax and library features on 24.15.0 and 26.13.0.
 - No `@types/node` release matches the consumer minimum of [T1]. The 24 line has no release numbered 24.14 to 24.18, and no 24.13 release followed 24.19.0 [S10]. `@types/node` 24.19.4 declares APIs tagged `@since v24.16.0` to `@since v24.19.0`, and one tagged `@since v26.4.0`. `@types/node` 24.13.6, the last 24.13 release, declares none tagged after `@since v24.13.0`, so it also lacks the APIs tagged `@since v24.14.0` and `@since v24.15.0` that the minimum has. `crypto.randomUUIDv7` was added in Node.js 24.16.0 [S13]. The spike type-checks a call to it with 24.19.4, and Node.js 24.15.0 has no such function.
+- No tool chosen so far checks Node.js APIs against the consumer minimum either. Oxlint 1.96.0, the linter of [T2], lists no such rule [S14]. `n/no-unsupported-features/node-builtins` of eslint-plugin-n reads the `engines` field and reports built-in APIs the range lacks, static APIs only [S15], and its 18.6.0 release lists `crypto.randomUUIDv7` as supported from 24.16.0. It runs on ESLint, which [T2] did not choose.
 
 The top choices are TypeScript 7 and TypeScript 7 with the 6 API alongside, because type stripping alone checks no types, and 6 gives up the line that gets new work for a tool need that does not exist yet.
 
@@ -478,7 +479,7 @@ Not verified:
 | Module resolution | `nodenext`, implied by `module` |
 | Relative imports | Written with the real `.ts` extension, and rewritten to `.js` by the build |
 | Language level | `target` and `lib` both `es2025`, and no DOM library |
-| Node.js types | `types` is `["node"]`, with `@types/node` on the major line of the consumer minimum from [T1]. The requirement of [T1] that code cannot type-check against an API the minimum lacks is not met: no `@types/node` release matches Node.js 24.15.0, and the 24 line admits APIs added after it. Pinning 24.13.6 instead would reject APIs the minimum has. Only a run on Node.js 24.15.0 reports such a call, and only for code the run reaches |
+| Node.js types | `types` is `["node"]`, with `@types/node` on the major line of the consumer minimum from [T1]. The requirement of [T1] that code cannot type-check against an API the minimum lacks is not met: no `@types/node` release matches Node.js 24.15.0, and the 24 line admits APIs added after it. Pinning 24.13.6 instead would reject APIs the minimum has, and no tool chosen so far checks such a call. Only a run on Node.js 24.15.0 reports such a call, and only for code the run reaches |
 | Configuration files | `tsconfig.json` type-checks with `noEmit`, and `tsconfig.build.json` extends it for the build |
 | Syntax type stripping cannot erase | Not allowed. `erasableSyntaxOnly` rejects enums, namespaces with values, parameter properties, `import =`, `export =`, and angle-bracket assertions. It does not reject decorators, so decorators are also not allowed, and a later Issue must make a decorator fail CI in every source file |
 
@@ -558,7 +559,6 @@ Consequences:
 - Tools that import `typescript`, such as typescript-eslint, will need the alias when the lint Issue picks them. Editors on Vue, MDX, Astro, Svelte, and Angular templates use 6 [S1].
 - The test, lint, and build Issues choose their tools. They must keep `tsc` as the type checker, make a decorator fail CI in every source file, by running each file through Node.js type stripping or by a lint rule, because the compiler would lower a decorator in the built output while the source no longer runs directly, and use the settings above.
 - The CI job for the consumer minimum from [T1] must run the type check and the built output on Node.js 24.15.0, as the spike does.
-- Code can type-check against a Node.js API newer than 24.15.0, such as `crypto.randomUUIDv7`. The type check does not catch it, and the run on Node.js 24.15.0 catches it only in code the tests or the built output reach.
 
 ## Reversal conditions
 
@@ -578,7 +578,7 @@ Consequences:
 
 ## Sources
 
-All sources were accessed on 2026-12-05. S9 and S10 were accessed again, and S12 for the first time, on 2026-12-07. S10 was accessed again, and S13 for the first time, on 2026-12-10.
+All sources were accessed on 2026-12-05. S9 and S10 were accessed again, and S12 for the first time, on 2026-12-07. S10 was accessed again, and S13 to S15 for the first time, on 2026-12-10.
 
 | Tag | URL | Used for |
 |---|---|---|
@@ -597,5 +597,7 @@ All sources were accessed on 2026-12-05. S9 and S10 were accessed again, and S12
 | S11 | The output of `tsc --all` from typescript 7.0.2, run by the spike | Allowed `module`, `moduleResolution`, and `target` values and defaults |
 | S12 | https://nodejs.org/docs/latest-v24.x/api/typescript.html | The `--experimental-transform-types` flag on the 24 line |
 | S13 | https://nodejs.org/docs/latest-v24.x/api/crypto.html | The Node.js version that added `crypto.randomUUIDv7` |
+| S14 | The output of `oxlint --rules` from oxlint 1.96.0 | The rules Oxlint offers |
+| S15 | https://github.com/eslint-community/eslint-plugin-n/blob/master/docs/rules/no-unsupported-features/node-builtins.md and https://registry.npmjs.org/eslint-plugin-n | What `n/no-unsupported-features/node-builtins` checks, and the versions its 18.6.0 release records for `crypto.randomUUIDv7` |
 
-Versions named in this record, each checked with `pnpm view <package>@<version> version` on 2026-12-05: `typescript@7.0.2`, `typescript@6.0.3`, `@typescript/typescript6@6.0.2`, `typescript-eslint@8.74.0`, `pnpm@12.17.0`, `node@26.13.0`, `node@26.14.0`, `node@26.0.0`. Checked the same way on 2026-12-07: `@types/node@24.19.4`, `node@24.15.0`. Checked the same way on 2026-12-10: `@types/node@24.19.0`, `@types/node@24.13.6`, `node@24.16.0`, `node@26.4.0`.
+Versions named in this record, each checked with `pnpm view <package>@<version> version` on 2026-12-05: `typescript@7.0.2`, `typescript@6.0.3`, `@typescript/typescript6@6.0.2`, `typescript-eslint@8.74.0`, `pnpm@12.17.0`, `node@26.13.0`, `node@26.14.0`, `node@26.0.0`. Checked the same way on 2026-12-07: `@types/node@24.19.4`, `node@24.15.0`. Checked the same way on 2026-12-10: `@types/node@24.19.0`, `@types/node@24.13.6`, `node@24.16.0`, `node@26.4.0`, `oxlint@1.96.0`, `eslint-plugin-n@18.6.0`.
