@@ -1,6 +1,6 @@
 # T1: TypeScript language baseline
 
-Status: decided on 2026-12-05. The Node.js types were revised on 2026-12-07 to follow the lowered consumer minimum of [T1].
+Status: decided on 2026-12-05. The Node.js types were revised on 2026-12-07 to follow the lowered consumer minimum of [T1]. On 2026-12-10 the record added that the `@types/node` pin does not keep out APIs newer than that minimum.
 
 Every external claim below carries a source tag such as [S1]. The Sources section maps each tag to a URL and the date it was accessed. The runtime, package manager, and Node.js versions come from [docs/decisions/t1-runtime.md](t1-runtime.md), tagged [T1].
 
@@ -78,6 +78,7 @@ Findings that drive the decision:
 - The declaration files keep the `.ts` extension in relative specifiers. A consumer on 7.0.2 and one on 6.0.3 both type-check against them.
 - `nodenext` is the only module setting of TypeScript 7.0.2 that follows the Node.js release line beyond Node.js 20 [S4]. `node20` is fixed.
 - Node.js 26.13.0 and 26.14.0 embed V8 14.6, and Node.js 24.15.0 embeds V8 13.6 [S9]. The spike runs ES2025 syntax and library features on 24.15.0 and 26.13.0.
+- No `@types/node` release matches the consumer minimum of [T1]. The 24 line has no release numbered 24.14 to 24.18, and no 24.13 release followed 24.19.0 [S10]. `@types/node` 24.19.4 declares APIs tagged `@since v24.16.0` to `@since v24.19.0`, and one tagged `@since v26.4.0`. `@types/node` 24.13.6, the last 24.13 release, declares none tagged after `@since v24.13.0`, so it also lacks the APIs tagged `@since v24.14.0` and `@since v24.15.0` that the minimum has. `crypto.randomUUIDv7` was added in Node.js 24.16.0 [S13]. The spike type-checks a call to it with 24.19.4, and Node.js 24.15.0 has no such function.
 
 The top choices are TypeScript 7 and TypeScript 7 with the 6 API alongside, because type stripping alone checks no types, and 6 gives up the line that gets new work for a tool need that does not exist yet.
 
@@ -231,6 +232,12 @@ reject "unknown catch variable"     TS18046 'try {} catch (e) { e.message; }'
 accept "namespace with only types"  'export namespace N { export type X = string }'
 accept "unused local and parameter" 'export function f(unusedParameter: number) { const unusedLocal = 1; return 0; }'
 accept "dot access on index signature" 'declare const r: Record<string, number>; export const v: number | undefined = r.key;'
+# The Node.js types admit an API newer than the consumer minimum, and only a run on the minimum lacks it.
+accept "API newer than the consumer minimum" 'import { randomUUIDv7 } from "node:crypto"; export const id: string = randomUUIDv7();'
+if [ "$(node --version)" = "v24.15.0" ]; then
+  test "$(node -p 'typeof require("node:crypto").randomUUIDv7')" = "undefined"
+  echo "the consumer minimum has no crypto.randomUUIDv7"
+fi
 if OUT=$(pnpm exec tsc -p tsconfig.notypes.json 2>&1); then echo "Node.js globals resolved without types"; exit 1; fi
 case "$OUT" in *TS2304*) echo "an empty types list leaves Node.js globals unresolved" ;; *) echo "wrong error: $OUT"; exit 1 ;; esac
 
@@ -429,13 +436,14 @@ The output of the compiler for the two configurations the spike writes. `tsc --s
 
 ### Results
 
-The script exited 0 on 2026-12-05 on macOS with Node.js 26.13.0, the consumer minimum from [T1] at that time, and pnpm 12.17.0 from `PATH`. With `@types/node` moved to 24.19.4, it exited 0 again on 2026-12-07 under the same conditions, once with Node.js 24.15.0, the lowered consumer minimum, first on `PATH`, and once with Node.js 26.13.0.
+The script exited 0 on 2026-12-05 on macOS with Node.js 26.13.0, the consumer minimum from [T1] at that time, and pnpm 12.17.0 from `PATH`. With `@types/node` moved to 24.19.4, it exited 0 again on 2026-12-07 under the same conditions, once with Node.js 24.15.0, the lowered consumer minimum, first on `PATH`, and once with Node.js 26.13.0. With the check of an API newer than the consumer minimum added, it exited 0 again on 2026-12-10 under the same conditions, once with each of the two.
 
 | Observation | Result |
 |---|---|
 | `tsc` 7.0.2 type-checks the library with the chosen configuration | Passed |
 | The effective configuration holds every named option with the chosen value | Passed |
 | Each rejected construct fails with the named error code | All 18 failed as expected. Namespaces that hold only types, unused locals and parameters, and dot access on an index signature type-check |
+| An API newer than the consumer minimum | A call to `crypto.randomUUIDv7` type-checks with `@types/node` 24.19.4, and `typeof` of it is `undefined` on Node.js 24.15.0 |
 | An empty `types` list leaves Node.js globals unresolved | Failed with TS2304, so `types` must name `node` |
 | A decorator | `tsc` accepts it, and Node.js 24.15.0 and 26.13.0 reject the file with a syntax error |
 | Bundler-style resolution on an extensionless import | `tsc` accepts it, and Node.js fails with `ERR_MODULE_NOT_FOUND` |
@@ -470,7 +478,7 @@ Not verified:
 | Module resolution | `nodenext`, implied by `module` |
 | Relative imports | Written with the real `.ts` extension, and rewritten to `.js` by the build |
 | Language level | `target` and `lib` both `es2025`, and no DOM library |
-| Node.js types | `types` is `["node"]`, with `@types/node` on the major line of the consumer minimum from [T1] |
+| Node.js types | `types` is `["node"]`, with `@types/node` on the major line of the consumer minimum from [T1]. The requirement of [T1] that code cannot type-check against an API the minimum lacks is not met: no `@types/node` release matches Node.js 24.15.0, and the 24 line admits APIs added after it. Pinning 24.13.6 instead would reject APIs the minimum has. Only a run on Node.js 24.15.0 reports such a call, and only for code the run reaches |
 | Configuration files | `tsconfig.json` type-checks with `noEmit`, and `tsconfig.build.json` extends it for the build |
 | Syntax type stripping cannot erase | Not allowed. `erasableSyntaxOnly` rejects enums, namespaces with values, parameter properties, `import =`, `export =`, and angle-bracket assertions. It does not reject decorators, so decorators are also not allowed, and a later Issue must make a decorator fail CI in every source file |
 
@@ -550,6 +558,7 @@ Consequences:
 - Tools that import `typescript`, such as typescript-eslint, will need the alias when the lint Issue picks them. Editors on Vue, MDX, Astro, Svelte, and Angular templates use 6 [S1].
 - The test, lint, and build Issues choose their tools. They must keep `tsc` as the type checker, make a decorator fail CI in every source file, by running each file through Node.js type stripping or by a lint rule, because the compiler would lower a decorator in the built output while the source no longer runs directly, and use the settings above.
 - The CI job for the consumer minimum from [T1] must run the type check and the built output on Node.js 24.15.0, as the spike does.
+- Code can type-check against a Node.js API newer than 24.15.0, such as `crypto.randomUUIDv7`. The type check does not catch it, and the run on Node.js 24.15.0 catches it only in code the tests or the built output reach.
 
 ## Reversal conditions
 
@@ -565,10 +574,11 @@ Consequences:
 | `exactOptionalPropertyTypes` | A dependency's published types force casts in the template's own code, and no local fix exists | Turn the option off |
 | `noUnusedLocals` and `noUnusedParameters` off | Oxlint drops `eslint/no-unused-vars`, or the rule at `error` stops failing the unused local or parameter in the spike of [T2] | Turn both on, and turn `eslint/no-unused-vars` off |
 | `skipLibCheck` off | A dependency ships declarations that fail the check, and the maintainers do not fix them | Turn it on |
+| `@types/node` on the major line only | An `@types/node` release declares the APIs of Node.js 24.15.0 and none added after it, or a tool rejects a call to an API newer than the consumer minimum | That release or tool, with a spike check that a call to `crypto.randomUUIDv7` fails the type check |
 
 ## Sources
 
-All sources were accessed on 2026-12-05. S9 and S10 were accessed again, and S12 for the first time, on 2026-12-07.
+All sources were accessed on 2026-12-05. S9 and S10 were accessed again, and S12 for the first time, on 2026-12-07. S10 was accessed again, and S13 for the first time, on 2026-12-10.
 
 | Tag | URL | Used for |
 |---|---|---|
@@ -583,8 +593,9 @@ All sources were accessed on 2026-12-05. S9 and S10 were accessed again, and S12
 | S7 | https://nodejs.org/docs/latest/api/esm.html | Mandatory file extensions in `import` |
 | S8 | https://nodejs.org/docs/latest/api/packages.html | The `types` condition first, and the hazard of the `import` and `require` conditions |
 | S9 | https://nodejs.org/dist/index.json | V8 version of Node.js 24.15.0, 26.13.0, and 26.14.0 |
-| S10 | https://registry.npmjs.org/typescript, https://registry.npmjs.org/@types/node, https://registry.npmjs.org/@typescript/typescript6, and https://registry.npmjs.org/typescript-eslint | Latest versions, and the typescript-eslint peer range |
+| S10 | https://registry.npmjs.org/typescript, https://registry.npmjs.org/@types/node, https://registry.npmjs.org/@typescript/typescript6, and https://registry.npmjs.org/typescript-eslint | Latest versions, the typescript-eslint peer range, the releases of the `@types/node` 24 line, and the `@since` tags in the declarations of `@types/node` 24.19.4 and 24.13.6 |
 | S11 | The output of `tsc --all` from typescript 7.0.2, run by the spike | Allowed `module`, `moduleResolution`, and `target` values and defaults |
 | S12 | https://nodejs.org/docs/latest-v24.x/api/typescript.html | The `--experimental-transform-types` flag on the 24 line |
+| S13 | https://nodejs.org/docs/latest-v24.x/api/crypto.html | The Node.js version that added `crypto.randomUUIDv7` |
 
-Versions named in this record, each checked with `pnpm view <package>@<version> version` on 2026-12-05: `typescript@7.0.2`, `typescript@6.0.3`, `@typescript/typescript6@6.0.2`, `typescript-eslint@8.74.0`, `pnpm@12.17.0`, `node@26.13.0`, `node@26.14.0`, `node@26.0.0`. Checked the same way on 2026-12-07: `@types/node@24.19.4`, `node@24.15.0`.
+Versions named in this record, each checked with `pnpm view <package>@<version> version` on 2026-12-05: `typescript@7.0.2`, `typescript@6.0.3`, `@typescript/typescript6@6.0.2`, `typescript-eslint@8.74.0`, `pnpm@12.17.0`, `node@26.13.0`, `node@26.14.0`, `node@26.0.0`. Checked the same way on 2026-12-07: `@types/node@24.19.4`, `node@24.15.0`. Checked the same way on 2026-12-10: `@types/node@24.19.0`, `@types/node@24.13.6`, `node@24.16.0`, `node@26.4.0`.
