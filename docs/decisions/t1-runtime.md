@@ -264,7 +264,7 @@ Consequences:
 - Only commands run through `pnpm run` or `pnpm exec` get the pinned Node.js. A bare `node`, an editor, or a Git hook started outside pnpm uses whatever Node.js is on PATH.
 - A fresh install downloads the pinned Node.js from nodejs.org, so an outage there stops it. One such download failed during this spike and passed on retry. The CI Issue should cache the download, and `nodeDownloadMirrors` or `tools.node` points it at a mirror [S7].
 - Renovate lists `packageManager` and `devEngines.runtime` as dependency types it updates [S17], so the pins need no manual watch. Whether its update also rewrites the runtime entry in `pnpm-lock.yaml` is unverified and belongs to the dependency update Issue.
-- Type definitions for Node.js APIs should follow the consumer minimum, not the development version, so that code cannot type-check against an API the minimum lacks. The toolchain choice applies this.
+- Type definitions for Node.js APIs should follow the consumer minimum, not the development version, so that code cannot type-check against an API the minimum lacks. [t1-typescript.md](t1-typescript.md) records that no `@types/node` release meets this, and why.
 - Toolchain choices for lint, format, test, and build are outside this record. Vite+ remains a candidate for them, because it follows the `packageManager` field [S12].
 
 ## Reversal conditions
