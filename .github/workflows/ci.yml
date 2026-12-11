@@ -45,6 +45,10 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile
       # Without runtimeOnFail set to ignore, pnpm runs scripts on the pinned Node.js, and the minimum is never exercised. The setting also drops the pin from this job's copy of the lockfile, so the job never commits or uploads it.
+      # A frozen install rejects that copy, and on CI the install pnpm runs before each script is frozen, so it fails and leaves the pinned Node.js in node_modules. This install drops the pin first.
+      - run: pnpm install --no-frozen-lockfile
+        env:
+          pnpm_config_runtime_on_fail: ignore
       - run: pnpm exec node -e "if (process.version !== 'v' + process.env.NODE_MIN) { console.error('scripts run on ' + process.version); process.exit(1); }"
         env:
           pnpm_config_runtime_on_fail: ignore
