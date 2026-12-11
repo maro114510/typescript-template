@@ -1,6 +1,6 @@
 # T1: One tool per quality duty
 
-Status: decided on 2026-12-06. On 2026-12-07 [T1] lowered the consumer minimum to Node.js 24.15.0, and [T2] moved `@types/node` to 24.19.4. Where this record names Node.js 26.13.0 as the consumer minimum or `@types/node` 26.6.11, [T1] and [T2] take precedence. The spikes below ran only on Node.js 26.13.0 with `@types/node` 26.6.11, and were not repeated on the lowered minimum.
+Status: decided on 2026-12-06. On 2026-12-07 [T1] lowered the consumer minimum to Node.js 24.15.0, and [T2] moved `@types/node` to 24.19.4. Where this record names Node.js 26.13.0 as the consumer minimum or `@types/node` 26.6.11, [T1] and [T2] take precedence. The spikes below ran only on Node.js 26.13.0 with `@types/node` 26.6.11, and were not repeated on the lowered minimum. On 2026-12-11 the section on Node.js APIs newer than the consumer minimum was added, with its own spike.
 
 Every external claim below carries a source tag such as [S1]. The Sources section maps each tag to a URL and the date it was accessed. The runtime, package manager, and Node.js versions come from [docs/decisions/t1-runtime.md](t1-runtime.md), tagged [T1]. The compiler and its settings come from [docs/decisions/t1-typescript.md](t1-typescript.md), tagged [T2]. Tool versions were checked against the npm registry on 2026-12-06 [S18].
 
@@ -655,6 +655,150 @@ case "$HELP" in *"--experimental-test-coverage"*) ;; *) exit 1 ;; esac
 echo "all checks passed"
 ```
 
+### Node.js API rule through an Oxlint JS plugin
+
+```bash
+set -euo pipefail
+# Needs pnpm and Node.js 26.13.0 or later on PATH, and network access to the npm registry. Node.js 24.15.0 comes from pnpm.
+
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
+ROOT=$(mktemp -d)
+cd "$ROOT"
+
+fails() { # name, expected text in the output, command...
+  local name=$1 expect=$2
+  shift 2
+  if OUT=$("$@" 2>&1); then echo "$name: accepted its violation"; exit 1; fi
+  case "$OUT" in *"$expect"*) echo "rejected $name" ;; *) echo "$name: wrong error: $OUT"; exit 1 ;; esac
+}
+count() { ls node_modules/.pnpm | grep -v '^node_modules$' | wc -l | tr -d ' '; }
+
+# 1. The sample project: the consumer minimum of t1-runtime.md in `engines`, the @types/node of t1-typescript.md, and the rule loaded as an Oxlint JS plugin.
+mkdir rule
+cd rule
+cat > package.json <<'JSON'
+{
+  "name": "spike-node-builtins",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24.15.0" },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "oxlint src"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "eslint-plugin-n": "18.6.0",
+    "oxlint": "1.96.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "typescript": "7.0.2"
+  }
+}
+JSON
+printf 'minimumReleaseAge: 0\n' > pnpm-workspace.yaml # Spike only: skip the release-age wait for fresh versions.
+cat > tsconfig.json <<'JSON'
+{
+  "compilerOptions": {
+    "target": "es2025", "lib": ["es2025"], "module": "nodenext", "types": ["node"],
+    "strict": true, "skipLibCheck": false, "noEmit": true
+  },
+  "include": ["src"]
+}
+JSON
+cat > .oxlintrc.json <<'JSON'
+{
+  "options": { "typeAware": true },
+  "jsPlugins": ["eslint-plugin-n"],
+  "rules": { "n/no-unsupported-features/node-builtins": "error" }
+}
+JSON
+mkdir src
+printf 'import crypto from "node:crypto";\nexport const id: string = crypto.randomUUID();\n' > src/ok.ts
+
+pnpm install
+test "$(pnpm exec tsc --version)" = "Version 7.0.2"
+test "$(pnpm exec oxlint --version)" = "Version: 1.96.0"
+
+# 2. The clean sample passes both gates.
+pnpm run -s typecheck
+pnpm run -s lint > /dev/null
+echo "passed typecheck and lint on the clean sample"
+
+# 3. An API newer than the consumer minimum passes the compiler, and the rule rejects it.
+printf 'import crypto from "node:crypto";\nexport const id: string = crypto.randomUUIDv7();\n' > src/newer.ts
+printf 'import { randomUUIDv7 } from "node:crypto";\nexport const id: string = randomUUIDv7();\n' > src/newer-named.ts
+pnpm run -s typecheck # @types/node 24.19.4 declares the API, so the pin does not keep it out
+fails "a member call of a newer API" "The 'crypto.randomUUIDv7' is still an experimental feature and is not supported until Node.js 26.1.0 (backported: ^24.16.0). The configured version range is '>=24.15.0'." pnpm run -s lint
+fails "a named import of a newer API" "src/newer-named.ts" pnpm run -s lint
+rm src/newer-named.ts
+
+# 4. The rule takes its range from `engines`, and falls back to the oldest range without it.
+sed -i.bak 's/">=24.15.0"/">=26.1.0"/' package.json
+pnpm run -s lint > /dev/null
+echo "the same call passes with engines >=26.1.0"
+mv package.json.bak package.json
+sed -i.bak '/"engines"/d' package.json
+fails "the newer API without engines" "The configured version range is '>=16.0.0'" pnpm run -s lint
+mv package.json.bak package.json
+
+# 5. The cost with the default install: the required eslint peer of the plugin is installed too, and nothing runs it.
+PEERS=$(ls node_modules/.pnpm | grep '^eslint@' || true)
+test "$PEERS" = "eslint@10.16.0"
+echo "installed packages with the default settings: $(count)"
+
+# 6. Switching off auto-installed peers removes it, and the rule still works.
+printf 'minimumReleaseAge: 0\nautoInstallPeers: false\n' > pnpm-workspace.yaml
+rm -rf node_modules pnpm-lock.yaml
+pnpm install > /dev/null
+test ! -e node_modules/.pnpm/eslint@10.16.0
+echo "installed packages with autoInstallPeers off: $(count)"
+fails "the newer API without the eslint peer" "crypto.randomUUIDv7" pnpm run -s lint
+cd "$ROOT"
+
+# 7. The same switch breaks Vitest, whose vite peer is installed the same way.
+for mode in on off; do
+  mkdir "vitest-$mode"
+  cd "vitest-$mode"
+  cat > package.json <<'JSON'
+{
+  "name": "spike-vitest-peer", "version": "0.0.0", "private": true, "type": "module",
+  "devDependencies": { "@types/node": "24.19.4", "typescript": "7.0.2", "vitest": "5.1.2" }
+}
+JSON
+  cp ../rule/tsconfig.json .
+  mkdir src
+  printf 'import { expect, test } from "vitest";\ntest("one", () => { expect(1).toBe(1); });\n' > src/one.test.ts
+  printf 'minimumReleaseAge: 0\n' > pnpm-workspace.yaml
+  if test "$mode" = off; then printf 'autoInstallPeers: false\n' >> pnpm-workspace.yaml; fi
+  pnpm install > /dev/null
+  if test "$mode" = on; then
+    pnpm exec tsc -p tsconfig.json
+    echo "Vitest type-checks with auto-installed peers"
+  else
+    fails "Vitest without auto-installed peers" "vite/module-runner" pnpm exec tsc -p tsconfig.json
+  fi
+  cd "$ROOT"
+done
+
+# 8. The alternative: a run on the consumer minimum reports the same call as a failure, when a test executes it.
+mkdir minimum
+cd minimum
+cat > package.json <<'JSON'
+{
+  "name": "spike-minimum", "version": "0.0.0", "private": true, "type": "module",
+  "devEngines": { "runtime": { "name": "node", "version": "24.15.0", "onFail": "download" } }
+}
+JSON
+printf 'minimumReleaseAge: 0\n' > pnpm-workspace.yaml
+cp ../rule/src/newer.ts .
+pnpm install > /dev/null
+test "$(pnpm exec node --version)" = "v24.15.0"
+fails "the newer API on Node.js 24.15.0" "crypto.randomUUIDv7 is not a function" pnpm exec node newer.ts
+
+echo "all checks passed"
+```
+
 ### Results
 
 All three scripts exited 0 on 2026-12-06, and again on 2026-12-07 after the unused-name check was added to the first, on macOS arm64 with Node.js 26.13.0, the consumer minimum from [T1], and pnpm 12.17.0 from `PATH`. The screening script, with its `package.json` fixture added, exited 0 again on 2026-12-07 on the same setup.
@@ -691,6 +835,20 @@ The screening script:
 | Biome with the nursery rule `noFloatingPromises` | Rejects it. The rule has been available since 2.0.0 and defaults to information severity [S9] |
 | `node:test` with a function coverage threshold | Rejects an uncovered function, behind `--experimental-test-coverage` |
 
+The Node.js API rule script exited 0 on 2026-12-11 on macOS arm64 with Node.js 26.13.0 and pnpm 12.17.0 from `PATH`, and Node.js 24.15.0 from the pnpm runtime download:
+
+| Observation | Result |
+|---|---|
+| `tsc` 7.0.2 with `@types/node` 24.19.4 on a call to `crypto.randomUUIDv7` | Accepts it |
+| `n/no-unsupported-features/node-builtins` loaded through `jsPlugins`, with `engines` set to `>=24.15.0` | Rejects the member call and the named import, with the text `not supported until Node.js 26.1.0 (backported: ^24.16.0)` |
+| The same rule with `engines` raised to `>=26.1.0` | Accepts the call. The rule reads its range from `engines` |
+| The same rule with `engines` removed | Rejects the call against the range `>=16.0.0`, so a missing field makes the rule stricter and not silent |
+| Oxlint with `typeAware` on and the plugin loaded | Runs clean on a sample that uses only APIs of the minimum |
+| Installing with the default settings | Installs `eslint` 10.16.0, which the plugin requires as a peer, and 74 more packages. The sample goes from 26 to 100 packages |
+| Installing with `autoInstallPeers` off | Installs no `eslint`, and the rule still rejects the call |
+| `tsc` on a Vitest test file with `autoInstallPeers` off | Fails with `Cannot find module 'vite/module-runner'`. It passes with the default |
+| A script that calls `crypto.randomUUIDv7`, run on Node.js 24.15.0 | Fails with `crypto.randomUUIDv7 is not a function` |
+
 Not verified:
 
 - Windows and Linux, because the spikes ran on macOS only.
@@ -701,6 +859,9 @@ Not verified:
 - A `commitlint.config.ts`, a `vitest.config.ts`, and a `knip.ts`. The spikes use JSON and JavaScript configuration files, and the CLI flags of Vitest for thresholds.
 - Oxlint with the tsrs backend on its own. Installing `tsrs` beside Oxlint switches the backend, which the spike does not do [S6].
 - Oxfmt and Prettier on larger inputs, and with a print width other than the 100 of Oxfmt. The Prettier default is 80 [S19], and the sample lines are shorter.
+- The Node.js API rule script on Linux and Windows, and on the pinned pnpm 12.26.0 from [T1].
+- The rule inside the full separate-tools sample. It ran beside `tsc` and `oxlint-tsgolint` only, and not beside Vitest, Knip, or Oxfmt.
+- A narrower way to keep `eslint` out than `autoInstallPeers`. One attempt with `packageExtensions` that marks the peer optional still installed it, and that attempt is not in the script.
 
 ## Decision
 
@@ -756,6 +917,29 @@ Consequences:
 - Type-aware lint results can change on an upgrade of `oxlint` or `oxlint-tsgolint`, because Oxlint documents the feature as outside semantic versioning [S7].
 - With its default options, `eslint/no-unused-vars` skips a parameter that comes before the last used one, and a parameter whose name starts with `_` [S20]. `noUnusedParameters` would report the first of these [S21].
 
+## Node.js APIs newer than the consumer minimum
+
+Oxlint does not load a rule that checks built-in Node.js APIs against `engines`. The only check for such a call is a run on the consumer minimum, which [T1] already requires of the CI Issue.
+
+| Criterion | Load `n/no-unsupported-features/node-builtins` | Leave it out |
+|---|---|---|
+| Finds a call to an API newer than 24.15.0 | Statically, in any file, run or not. Static APIs only, so a method on an instance such as `Buffer#includes` is not checked [S24] | Only when a test or the smoke run executes the call on 24.15.0. The spike shows it fail with `is not a function` |
+| Range it checks against | `engines.node`, read from `package.json`. The spike shows the range follow `engines` | The pinned minimum Node.js of the job |
+| Maturity | Oxlint JS plugins are in alpha, and its page lists the plugins that its conformance tests cover. eslint-plugin-n is not among them [S23] | Nothing new |
+| Installed packages | 74 more with the default settings, among them `eslint`, which the plugin requires as a peer and never runs | None |
+| Setting that removes the extra packages | `autoInstallPeers: false` works for the plugin and breaks the type declarations of Vitest, which needs its `vite` peer installed the same way | Not needed |
+
+Why leave it out:
+
+- The template treats the supply chain as an attack surface. The rule needs 74 more installed packages and an alpha loader to find a defect that a run on the minimum also finds, for every call that a test executes.
+- The `@types/node` gap that the TypeScript record states stays open for calls that no test executes. The coverage threshold of the test Issue limits how large that part can grow.
+- The loss is bounded. If the rule is added later, it is a configuration change in `.oxlintrc.json` and one pin, and it changes no source file.
+
+Consequences:
+
+- The CI Issue for the minimum-version job owns this check. Its job must run the tests, and not only the build, so that a call to a newer API fails there.
+- A call to an API newer than 24.15.0 that no test executes passes every gate. The documentation Issues should state this limit, so that it is not hidden.
+
 ## Reversal conditions
 
 | Decision | Reverse or revisit when | Move to |
@@ -769,10 +953,11 @@ Consequences:
 | Knip | Knip publishes no release for 180 days, or reports a defect that its maintainers confirm on the pinned compiler with no fix within 30 days | A tool that finds unused files, exports, and dependencies, chosen by a new record |
 | Lefthook | pnpm no longer lets a project deny the install script of one dependency, or Lefthook publishes no release for 180 days | Husky, installed through a `prepare` script, which makes the hook install automatic and needs its own decision |
 | commitlint | The title rules the template needs cannot be written as a commitlint configuration | The `amannn/action-semantic-pull-request` action, pinned by commit SHA |
+| No rule for Node.js built-in APIs | Oxlint JS plugins leave alpha and eslint-plugin-n joins its conformance list, or eslint-plugin-n stops requiring `eslint` as a peer, or an Issue reports a break from an API newer than the minimum that the minimum-version run did not catch | `n/no-unsupported-features/node-builtins` through `jsPlugins` with `engines` as its range, as the Node.js API rule script shows |
 
 ## Sources
 
-All sources were accessed on 2026-12-06, except S20, S21, and S22, accessed on 2026-12-07.
+All sources were accessed on 2026-12-06, except S20, S21, and S22, accessed on 2026-12-07, and S23 and S24, accessed on 2026-12-11.
 
 | Tag | URL | Accessed | Used for |
 |---|---|---|---|
@@ -800,5 +985,7 @@ All sources were accessed on 2026-12-06, except S20, S21, and S22, accessed on 2
 | S20 | https://oxc.rs/docs/guide/usage/linter/rules/eslint/no-unused-vars.html | 2026-12-07 | `eslint/no-unused-vars` being on by default, and its default handling of parameters |
 | S21 | https://www.typescriptlang.org/tsconfig/noUnusedParameters.html | 2026-12-07 | `noUnusedParameters` reporting every unused parameter except one whose name starts with `_` |
 | S22 | https://oxc.rs/docs/guide/usage/formatter/config-file-reference.html | 2026-12-07 | The `sortPackageJson` option of Oxfmt and its default of `true` |
+| S23 | https://oxc.rs/docs/guide/usage/linter/js-plugins.html | 2026-12-11 | JS plugins being in alpha, and the plugins that Oxlint runs conformance tests on |
+| S24 | https://github.com/eslint-community/eslint-plugin-n/blob/master/docs/rules/no-unsupported-features/node-builtins.md | 2026-12-11 | The rule reading `engines`, and its limit to static APIs |
 
-Versions named in this record, each checked with `pnpm view <package>@<version> version` on 2026-12-06: `typescript@7.0.2`, `typescript@6.0.3`, `@typescript/typescript6@6.0.2`, `@types/node@26.6.11`, `oxfmt@0.81.0`, `oxlint@1.96.0`, `oxlint-tsgolint@7.0.2009`, `vite-plus@1.9.0`, `tsrs@7.1.0-beta.tsrs7`, `vitest@5.1.2`, `@vitest/coverage-v8@5.1.2`, `@vitest/coverage-istanbul@5.1.2`, `knip@6.52.0`, `ts-prune@0.10.3`, `lefthook@2.3.1`, `husky@9.1.7`, `@commitlint/cli@21.3.0`, `@commitlint/config-conventional@21.3.0`, `prettier@3.10.2`, `@biomejs/biome@2.6.10`, `eslint@10.16.0`, `typescript-eslint@8.74.0`, `tsdown@0.23.8`, `pnpm@12.17.0`, `pnpm@12.26.0`, `node@26.13.0`, `node@26.14.0`.
+Versions named in this record, each checked with `pnpm view <package>@<version> version` on 2026-12-06: `typescript@7.0.2`, `typescript@6.0.3`, `@typescript/typescript6@6.0.2`, `@types/node@26.6.11`, `oxfmt@0.81.0`, `oxlint@1.96.0`, `oxlint-tsgolint@7.0.2009`, `vite-plus@1.9.0`, `tsrs@7.1.0-beta.tsrs7`, `vitest@5.1.2`, `@vitest/coverage-v8@5.1.2`, `@vitest/coverage-istanbul@5.1.2`, `knip@6.52.0`, `ts-prune@0.10.3`, `lefthook@2.3.1`, `husky@9.1.7`, `@commitlint/cli@21.3.0`, `@commitlint/config-conventional@21.3.0`, `prettier@3.10.2`, `@biomejs/biome@2.6.10`, `eslint@10.16.0`, `typescript-eslint@8.74.0`, `tsdown@0.23.8`, `pnpm@12.17.0`, `pnpm@12.26.0`, `node@26.13.0`, `node@26.14.0`. Checked the same way on 2026-12-11: `eslint-plugin-n@18.6.0`, `@types/node@24.19.4`, `node@24.15.0`, `eslint@10.16.0`.
