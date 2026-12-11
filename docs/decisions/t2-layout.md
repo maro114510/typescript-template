@@ -139,7 +139,7 @@ flowchart LR
   A[format:check] --> B[typecheck] --> C[strip-types] --> D[lint] --> E[dead-code] --> F[workflows] --> G[secrets] --> H[coverage] --> I[test:types] --> J[build]
 ```
 
-A gate joins `check` in the Issue that adds it, at its place in this order. Until then the name is reserved and `check` does not list it. `test` takes the place of `coverage` until the coverage Issue adds `coverage`.
+When the package contract Issue puts `pack:check` in `check`, it runs after `build`. A gate joins `check` in the Issue that adds it, at its place in this order. Until then the name is reserved and `check` does not list it. `test` takes the place of `coverage` until the coverage Issue adds `coverage`.
 
 Rules every script follows:
 
