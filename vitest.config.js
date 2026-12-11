@@ -2,7 +2,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    // An exclude pattern for fixtures/ would also drop a fixture that the gate harness names with --dir, so the scan starts at src instead.
+    // Scanning only src keeps fixtures/ out of the normal run without an exclude pattern, and the gate harness reaches a fixture by overriding this with --dir.
     dir: "src",
     allowOnly: false,
     expect: { requireAssertions: true },
