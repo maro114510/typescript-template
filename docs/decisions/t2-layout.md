@@ -4,7 +4,7 @@ Status: decided on 2026-12-11.
 
 Local runs, CI, the pre-commit hook, and AI agents all call the same script names. This record fixes the layout of the single package, the names of its scripts, and what each script guarantees, before any script is written. It decides names and guarantees, not tool options: each gate's Issue writes the command, inside the guarantee this record sets.
 
-Every external claim below carries a source tag such as [S1]. The Sources section maps each tag to a URL and the date it was accessed. Four records of this repository are cited by tag: the runtime, package manager, and pinning rules from [docs/decisions/t1-runtime.md](t1-runtime.md) as [T1], the compiler and its settings from [docs/decisions/t1-typescript.md](t1-typescript.md) as [T2], the tool per duty from [docs/decisions/t1-toolchain.md](t1-toolchain.md) as [T3], and the artifact and consumer contract from [docs/decisions/t1-package.md](t1-package.md) as [T4].
+Every external claim below carries a source tag such as [S1], and every claim about an Issue of this repository a tag such as [I1]. The Sources section maps each tag to a URL and the date it was accessed. Four records of this repository are cited by tag: the runtime, package manager, and pinning rules from [docs/decisions/t1-runtime.md](t1-runtime.md) as [T1], the compiler and its settings from [docs/decisions/t1-typescript.md](t1-typescript.md) as [T2], the tool per duty from [docs/decisions/t1-toolchain.md](t1-toolchain.md) as [T3], and the artifact and consumer contract from [docs/decisions/t1-package.md](t1-package.md) as [T4].
 
 No spike was run for this record, as the Issue allows. Every behavior it relies on is either documented by a source below or already shown by a spike of [T1] to [T4].
 
@@ -51,7 +51,7 @@ The criteria come from the Issue: one name per duty that every caller uses, each
 
 | Criterion | One package at the root | Workspace |
 |---|---|---|
-| Matches the Epic | Yes. The Epic leaves monorepo support out of scope | No |
+| Matches the Epic | Yes. The Epic leaves monorepo support out of scope [I1] | No |
 | Matches [T4] | Yes. `files`, `exports`, and the build paths are written for the root | No. Every path of [T4] moves into a subdirectory |
 | Where scripts run | The root, the only `package.json` | The root and the package, so a name can mean two things |
 
@@ -62,7 +62,7 @@ The criteria come from the Issue: one name per duty that every caller uses, each
 | Importing the library prints nothing | Yes. `index.ts` has no side effect | Yes, while the guard holds. The guard itself is code in the public entry | Yes |
 | The command is readable in review | Yes, a file path | Yes | No. The code sits in a quoted string inside JSON, and a script runs under `cmd.exe` on Windows and `/bin/sh` elsewhere [S2], which quote differently |
 | What ships | `dist/main.js` and its declaration also ship, because `files` is `["dist"]` [T4]. `exports` does not list it, so no consumer can import it [T4] | Nothing extra | Nothing extra |
-| Runs the built output, as the sample Issue asks | Yes | Yes | Yes |
+| Runs the built output, as the sample Issue asks [I2] | Yes | Yes | Yes |
 
 ### How `check` runs the gates
 
@@ -90,7 +90,7 @@ Findings that drive the decision:
 - `node --run` runs scripts without pnpm and ignores the shell emulator [S2]. [T1] records that only `pnpm run` and `pnpm exec` use the pinned Node.js. So every caller runs a script through `pnpm run`.
 - `vitest` without `run` enters watch mode in an interactive terminal and falls back to a single run only on CI or without a TTY [S6]. A test script without `run` would hang an agent's terminal and pass on CI.
 - Oxfmt writes files in place by default, and `--check` reports without writing [S7]. Oxlint applies fixes only with `--fix`, and exits non-zero on a warning only with `--deny-warnings` [S8]. Each guarantee below therefore depends on a flag that the gate's Issue must pass.
-- `lefthook install` writes the configured hooks into Git's hooks [S9]. The pre-commit Issue forbids any script in the package manifest that writes into `.git/hooks`. The spike of [T3] has a `hooks:install` script, so this record removes it from the script set.
+- `lefthook install` writes the configured hooks into Git's hooks [S9]. The pre-commit Issue forbids any script in the package manifest that writes into `.git/hooks` [I4]. The spike of [T3] has a `hooks:install` script, so this record removes it from the script set.
 
 ## Decision
 
@@ -105,9 +105,7 @@ Findings that drive the decision:
 | Build output | `dist`, removed and rebuilt by `build` as [T4] says. Git ignores it, and it is never committed |
 | Coverage output | `coverage`, written by `coverage`. Git ignores it |
 | Tool configuration | One file per tool at the root, as [T3] chose one tool per duty |
-| Lockfile | `pnpm-lock.yaml` at the root, committed, as [T1] says |
 | Helpers for scripts | A script that needs more than a command and its arguments calls a Node.js file under `scripts`, so it runs the same under `cmd.exe` and `/bin/sh` |
-| Decision records | `docs/decisions` |
 
 ### Scripts
 
@@ -125,12 +123,12 @@ Every caller, a developer, CI, the hook, or an agent, runs a script with `pnpm r
 | `strip-types` | Runs `node --check` on every TypeScript file under `src`, the decorator gate of [T3]. Exits non-zero when Node.js type stripping rejects a file | No | Nothing | Yes |
 | `lint` | Runs the linter of [T3] with its type-aware rules. Exits non-zero on any error and on any warning. Never applies a fix | No | Nothing | Yes |
 | `dead-code` | Exits non-zero on an unused file, export, or dependency. The entries of [T4] and the run entry count as used | No | Nothing | Yes |
-| `workflows` | Lints the GitHub Actions workflows with the tool of the supply chain record. Exits non-zero on a workflow that breaks its rules | No | Nothing | Yes |
-| `secrets` | Scans the files under version control with the tool of the supply chain record. Exits non-zero on a detected secret | No | Nothing | Yes |
+| `workflows` | Lints the GitHub Actions workflows with the tool of the supply chain record [I5]. Exits non-zero on a workflow that breaks its rules | No | Nothing | Yes |
+| `secrets` | Scans the files under version control with the tool of the supply chain record [I6]. Exits non-zero on a detected secret | No | Nothing | Yes |
 | `test` | Runs every test once, never in watch mode. Exits non-zero when any test fails | No | Nothing | No, while `coverage` exists. Until then, yes |
 | `coverage` | Runs the same tests as `test` with coverage over every source file. Exits non-zero when a test fails or a threshold of the test record is missed | No | `coverage` | Yes, in place of `test` |
 | `test:types` | Runs the type-level tests with the official compiler as the judge. Exits non-zero when a type expectation fails | No | Nothing | Yes |
-| `pack:check` | Packs the tarball, compares its file list with the list [T4] allows, then installs it into a temporary project outside the repository on the consumer minimum and imports it and resolves its types there. Exits non-zero on any difference or failure | No | A temporary directory outside the repository, removed afterwards | The package contract Issue decides: in `check`, or a named CI job |
+| `pack:check` | Packs the tarball, compares its file list with the list [T4] allows, then installs it into a temporary project outside the repository on the consumer minimum and imports it and resolves its types there. Exits non-zero on any difference or failure | No | A temporary directory outside the repository, removed afterwards | The package contract Issue decides: in `check`, or a named CI job [I7] |
 | `pr-title` | Reads one PR title from standard input. Exits non-zero unless it follows Conventional Commits | No | Nothing | No. It needs a title, which only the PR workflow supplies |
 | `check` | Runs every gate marked yes, in the order below, each through `pnpm run`, joined by `&&`. Exits non-zero when any gate fails, and runs no later gate. Never runs a script that changes tracked files | No | `dist`, `coverage` | Not applicable |
 
@@ -155,12 +153,12 @@ Commands that stay outside the script set:
 
 | Command | Why it is not a script |
 |---|---|
-| `pnpm exec lefthook install` | It writes into Git's hooks [S9], and the pre-commit Issue forbids a script that does |
+| `pnpm exec lefthook install` | It writes into Git's hooks [S9], and the pre-commit Issue forbids a script that does [I4] |
 | `pnpm install --frozen-lockfile` | It is the install step that [T1] fixes, and it runs before any script can |
 
 Why this one:
 
-- One package at the root is the layout that [T4] was written for and that the Epic allows.
+- One package at the root is the layout that [T4] was written for and that the Epic allows [I1].
 - A separate run entry keeps the public entry free of side effects and keeps the command readable. Its cost, `dist/main.js` in the tarball with no export that reaches it, stays inside the contract of [T4].
 - An `&&` chain is the only aggregate whose order and behavior no tool version can move, and it runs unchanged under both shells. Reporting every failure in one run is the one thing it gives up.
 - The names follow the spike of [T3], so the gates that the toolchain record already proved keep their names. A suffix marks the only two pairs that share a tool: `format` and `format:check`, and `test` and `test:types`.
@@ -168,12 +166,11 @@ Why this one:
 Consequences:
 
 - The sample Issue writes `build` and `start`, adds `src/main.ts`, and ignores `dist` and `coverage` in Git.
-- The CI Issue adds `check` with the gates that exist by then, and the workflow runs `pnpm run check`.
+- The CI Issue adds `check` with the gates that exist by then, and the workflow runs `pnpm run check` [I3].
 - Each gate's Issue writes its script under the name and guarantee above, adds it to `check` at its place, and passes the flag that keeps its guarantee, such as `--check` for the formatter, `run` for the test runner, and `--deny-warnings` for the linter [S6] [S7] [S8].
 - The dead-code Issue must count `src/main.ts` as an entry, or the gate reports it as an unused file.
 - The package contract Issue must allow `dist/main.js` and its declaration in the tarball's file list, because `files` ships all of `dist` [T4].
 - An agent that sees `check` fail fixes the first failing gate and runs `check` again. It does not see later failures in the same run.
-- `-s` after `pnpm run` means `--sequential` in pnpm 12, not silent [S3]. A script that wants quiet output uses `--silent`.
 
 ## Reversal conditions
 
@@ -199,12 +196,19 @@ All sources were accessed on 2026-12-11.
 | T4 | docs/decisions/t1-package.md in this repository | not applicable | The library entry, `exports`, `files`, the build command, and the tarball contract |
 | S1 | https://pnpm.io/settings | 2026-12-11 | `pnpm-workspace.yaml` as the settings file, and a missing `packages` field including only the root package |
 | S2 | https://pnpm.io/settings/other | 2026-12-11 | `enablePrePostScripts` defaulting to true, `scriptShell` using `cmd.exe` on Windows and `/bin/sh` elsewhere, the shell emulator, and `node --run` ignoring it |
-| S3 | https://pnpm.io/cli/run | 2026-12-11 | Regex selection, its lexicographic order, concurrency since pnpm 12.2.0, `--sequential`, `--no-bail`, and `-s` as `--sequential` |
+| S3 | https://pnpm.io/cli/run | 2026-12-11 | Regex selection, its lexicographic order, concurrency since pnpm 12.2.0, `--sequential`, and `--no-bail` |
 | S4 | https://pubs.opengroup.org/onlinepubs/9799919799/utilities/V3_chap02.html | 2026-12-11 | An `&&` list in the POSIX shell and its exit status |
 | S5 | https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/cmd | 2026-12-11 | `&&` in `cmd.exe` running the next command only after a success |
 | S6 | https://vitest.dev/guide/cli | 2026-12-11 | `vitest` entering watch mode in an interactive terminal, and `vitest run` as a single run |
 | S7 | https://oxc.rs/docs/guide/usage/formatter/cli.html | 2026-12-11 | Oxfmt writing in place by default, and `--check` |
 | S8 | https://oxc.rs/docs/guide/usage/linter/cli.html | 2026-12-11 | Oxlint's `--fix` and `--deny-warnings` |
 | S9 | https://lefthook.dev/usage/commands/install/ | 2026-12-11 | `lefthook install` installing the configured hooks into Git's hooks |
+| I1 | https://github.com/maro114510/typescript-template/issues/1 | 2026-12-11 | The Epic leaving monorepo support out of scope |
+| I2 | https://github.com/maro114510/typescript-template/issues/14 | 2026-12-11 | The sample Issue running the build script, then the start script |
+| I3 | https://github.com/maro114510/typescript-template/issues/15 | 2026-12-11 | The CI Issue running `check` on every pull request and push to main |
+| I4 | https://github.com/maro114510/typescript-template/issues/29 | 2026-12-11 | The pre-commit Issue forbidding a script that sets `core.hooksPath` or writes into `.git/hooks` |
+| I5 | https://github.com/maro114510/typescript-template/issues/31 | 2026-12-11 | The workflow security gate taking its tool from the supply chain record |
+| I6 | https://github.com/maro114510/typescript-template/issues/32 | 2026-12-11 | The secret scanning gate taking its tool from the supply chain record |
+| I7 | https://github.com/maro114510/typescript-template/issues/37 | 2026-12-11 | The package contract check running in `check` or as a named CI job |
 
 Versions named in this record, each checked with `npm view <package>@<version> version` on 2026-12-11: `pnpm@12.2.0`.
