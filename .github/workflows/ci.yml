@@ -26,7 +26,6 @@ jobs:
       - run: pnpm run check
 
   check-min-node:
-    name: check (minimum Node.js)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
@@ -54,14 +53,12 @@ jobs:
           pnpm_config_runtime_on_fail: ignore
 
   smoke:
-    name: smoke (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     concurrency:
       group: ci-smoke-${{ matrix.os }}-${{ github.ref }}
       cancel-in-progress: true
     strategy:
-      fail-fast: false
       matrix:
         os: [macos-latest, windows-latest]
     steps:
