@@ -117,7 +117,7 @@ Rules for the thresholds:
 | Item | Decision |
 |---|---|
 | Measured files | Every `.ts` file under `src`, named by `coverage.include`, so a file that no test imports is counted at zero [S2] |
-| Test files | Not source. Vitest adds its unit test file pattern to the coverage exclusions by itself [S3]. That pattern does not match type-level test files, and the coverage exclusions default to none [S1], so the list below names them |
+| Test files | Not source. Vitest leaves files that match its unit test pattern out of coverage by itself [S3]. That pattern does not match type-level test files, so the list below names them |
 | Generated output | `dist` and `coverage` sit outside `src` [T5], so the include pattern never reaches them. A generator that writes into `src` adds its output to the list below in the Issue that adds it |
 | Thin entry points | Excluded. A file is a thin entry point only when it calls the library with fixed input and prints the result, and declares no function and holds no branch. Today that is `src/main.ts` [T5] alone. The smoke job runs it on macOS and Windows |
 | Ignore hints | Not allowed. No `v8 ignore` or `istanbul ignore` comment appears in the source [S2] |
@@ -181,8 +181,8 @@ Consequences:
 
 | Decision | Reverse or revisit when | Move to |
 |---|---|---|
-| 100 on all four metrics | A generated repository takes in code that cannot reach 100 through its public interface, such as a branch for a platform that CI does not run | A decision record of that repository, with the metric and the lower value, or a glob-pattern threshold for the files concerned [S1] |
-| 100 on branches | The V8 provider reports a branch in the source that no input can reach, and the Vitest maintainers confirm it as a limitation with no fix within 30 days [S2] | A glob-pattern branch threshold below 100 for that file alone, recorded here with the confirmed branch [S1] |
+| 100 on all four metrics | A generated repository takes in code that cannot reach 100 through its public interface, such as a branch for a platform that CI does not run | A decision record of that repository, with the metric and the lower global value. A glob-pattern threshold alone is not enough, because Vitest still counts the matched files in the global thresholds [S1] |
+| 100 on branches | The V8 provider reports a branch in the source that no input can reach, and the Vitest maintainers confirm it as a limitation with no fix within 30 days [S2] | A negative branch threshold equal to the number of confirmed branches [S1], each named here |
 | `src/main.ts` excluded | The file gains a function or a branch, or the smoke job stops running `start` | Measure it, through a test that imports it and asserts what it printed |
 | Ignore hints not allowed | Never inside this template. A generated repository that needs one records it in a decision record of its own | Not applicable |
 | `expect.requireAssertions` as the check for assertion-free tests | A Vitest release removes the option, or it breaks the type check mode with no fix within 30 days | `vitest/expect-expect` at `error` in the lint gate [S7] |
