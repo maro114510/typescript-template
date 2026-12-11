@@ -24,3 +24,53 @@ jobs:
       # Installs the Node.js that devEngines.runtime pins, so no setup-node step.
       - run: pnpm install --frozen-lockfile
       - run: pnpm run check
+
+  check-min-node:
+    name: check (minimum Node.js)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: ci-check-min-node-${{ github.ref }}
+      cancel-in-progress: true
+    env:
+      # The consumer minimum from engines.node. It is written out, because setup-node resolves the range in engines.node to its newest match.
+      NODE_MIN: 24.15.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_MIN }}
+      # Reads the pnpm version from packageManager in package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - run: pnpm install --frozen-lockfile
+      # Without runtimeOnFail set to ignore, pnpm runs scripts on the pinned Node.js, and the minimum is never exercised. The setting also drops the pin from this job's copy of the lockfile, so the job never commits or uploads it.
+      - run: pnpm exec node -e "if (process.version !== 'v' + process.env.NODE_MIN) { console.error('scripts run on ' + process.version); process.exit(1); }"
+        env:
+          pnpm_config_runtime_on_fail: ignore
+      - run: pnpm run check
+        env:
+          pnpm_config_runtime_on_fail: ignore
+
+  smoke:
+    name: smoke (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    concurrency:
+      group: ci-smoke-${{ matrix.os }}-${{ github.ref }}
+      cancel-in-progress: true
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Reads the pnpm version from packageManager in package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # Installs the Node.js that devEngines.runtime pins, so no setup-node step.
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
+      - run: pnpm run start
