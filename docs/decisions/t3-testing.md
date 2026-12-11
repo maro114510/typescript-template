@@ -111,7 +111,6 @@ Rules for the thresholds:
 - The thresholds are global. `perFile` stays off, because at 100 every file must already reach 100 for the total to reach it [S1].
 - `autoUpdate` stays off, because a gate in `check` never changes a tracked file [T5].
 - The same values hold for the template and for a repository generated from it. A generated repository starts at 100 on its first commit, and keeping 100 costs less than reaching it later.
-- A repository that lowers a threshold does it in a decision record of its own, with the metric, the new value, and the code that cannot reach 100.
 
 ### What coverage counts
 
@@ -138,7 +137,6 @@ No other path leaves the measured set. A path joins the list only through an edi
 | Unit tests | `src/**/*.test.ts`, next to the file they test. Vitest finds them with its default include [S3], and `tsconfig.build.json` already leaves them out of the build |
 | Type-level tests | `src/**/*.test-d.ts`, the default pattern of the Vitest type check mode [S8], also left out of the build |
 | Imports | Tests import `test`, `expect`, and the other test functions from `vitest`. `globals` stays at its default, false [S9] |
-| Fixtures of the gate harness | Outside `src`, so that no normal gate and no coverage run reaches them [I3] |
 
 ### Testing rules
 
@@ -159,7 +157,6 @@ Forbidden, with the tool that enforces each:
 | `.skip`, `xit`, `xtest`, or a test without a body | `vitest/no-disabled-tests` at `error` in the lint gate [S7] |
 | `.todo`, `skipIf`, `runIf`, and a skip called inside a test | Review. The rule page shows no example of these forms [S7], and whether the rule reports them is unverified |
 | A retry, through `retry` in the configuration, the `--retry` flag, or a `retry` option on a test or suite | The configuration and scripts leave `retry` at its default of 0 [S6]. A per-test or per-suite `retry` is caught in review |
-| A test that passes with no test files found | `passWithNoTests` stays at its default, false [S10] |
 
 A test that fails only sometimes is fixed, by controlling the time, randomness, or ordering it depends on, or it is deleted with a reason in the commit. It is never retried or skipped to keep `check` green.
 
@@ -178,7 +175,6 @@ Consequences:
 - The gate harness Issue keeps its fixture directory outside `src` [I3].
 - The type-level test Issue writes its tests as `src/**/*.test-d.ts` [I4]. Whether `expect.requireAssertions` affects the type check mode is unverified, and that Issue checks it.
 - The static analysis record turns on `vitest/no-disabled-tests` at `error` [I5]. It does not add `vitest/expect-expect` or `vitest/no-focused-tests`, because the runner already reports those defects.
-- Code that no public interface can reach, such as a defensive branch, is removed or made reachable. It is never hidden with an ignore hint.
 
 ## Reversal conditions
 
@@ -209,7 +205,6 @@ All sources were accessed on 2026-12-11.
 | S7 | https://oxc.rs/docs/guide/usage/linter/rules/vitest/no-disabled-tests.html, https://oxc.rs/docs/guide/usage/linter/rules/vitest/no-focused-tests.html, and https://oxc.rs/docs/guide/usage/linter/rules/vitest/expect-expect.html | 2026-12-11 | The Oxlint `vitest` plugin rules and the forms each reports |
 | S8 | https://vitest.dev/config/typecheck | 2026-12-11 | The default pattern of type-level test files |
 | S9 | https://vitest.dev/config/globals | 2026-12-11 | `globals` defaulting to false |
-| S10 | https://vitest.dev/config/passwithnotests | 2026-12-11 | `passWithNoTests` defaulting to false |
 | I1 | https://github.com/maro114510/typescript-template/issues/20 | 2026-12-11 | The unit test Issue and its normal, error, and boundary cases |
 | I2 | https://github.com/maro114510/typescript-template/issues/21 | 2026-12-11 | The coverage Issue, counting files no test imports and excluding only what this record lists |
 | I3 | https://github.com/maro114510/typescript-template/issues/22 | 2026-12-11 | The gate harness Issue, keeping fixtures out of every normal gate |
