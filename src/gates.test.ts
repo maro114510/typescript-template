@@ -12,6 +12,13 @@ const cases = [
     args: (fixture: string) => `--dir ${fixture}`,
     rejection: "a failing assertion fails the test gate",
   },
+  {
+    gate: "test:types",
+    fixture: "fixtures/types-failing",
+    // The fixture names its own tsconfig, because the compiler checks only files a tsconfig includes, and Vitest passes a type test file that no tsconfig includes without checking it.
+    args: (fixture: string) => `--dir ${fixture} --typecheck.tsconfig ${fixture}/tsconfig.json`,
+    rejection: "TypeCheckError",
+  },
 ];
 
 test.each(cases)(
