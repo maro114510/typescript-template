@@ -246,7 +246,7 @@ allowBuilds:
 | Item | Decision |
 |---|---|
 | Value | `minimumReleaseAge: 4320`, in minutes, set explicitly in `pnpm-workspace.yaml` [S13] |
-| Applies to | Every install, a frozen install included, and the Renovate pull requests, which wait the same 3 days |
+| Applies to | Every install, a frozen install included, and the Renovate pull requests, which wait the same 3 days. The pull requests for a vulnerability alert wait no age, so they need the exception below |
 | Exception for an urgent security fix | One entry in `minimumReleaseAgeExclude`, written as `name@version`, in the same pull request as the fix. It carries a comment with the advisory it fixes, and it matches that exact version only |
 | Removal | The next dependency pull request after the version is 3 days old drops the entry, and a stale entry does no harm because it matches one old version |
 | Who may use it | The repository owner, for a fix of an advisory at the blocking severity of the audit |
@@ -446,7 +446,8 @@ fail ERR_PNPM_IGNORED_BUILDS pnpm install --no-frozen-lockfile
 printf 'minimumReleaseAge: 0\nallowBuilds:\n  lefthook: false\n' > pnpm-workspace.yaml
 rm -rf node_modules
 pnpm install --no-frozen-lockfile > /dev/null
-[ ! -e lefthook.yml ] && [ -z "$(ls .git/hooks | grep -v '\.sample$' || true)" ]
+[ ! -e lefthook.yml ]
+[ -z "$(ls .git/hooks | grep -v '\.sample$' || true)" ]
 # An entry of true runs the script, which writes the hook. This is the case the template avoids.
 printf 'minimumReleaseAge: 0\nallowBuilds:\n  lefthook: true\n' > pnpm-workspace.yaml
 rm -rf node_modules
@@ -490,7 +491,7 @@ git init -q .
 printf 'minimumReleaseAge: 4320\nallowBuilds:\n  lefthook: false\n' > pnpm-workspace.yaml
 pnpm install --frozen-lockfile > /dev/null
 # The allowlist holds no entry that runs a script.
-! grep -q ': true' pnpm-workspace.yaml
+if grep -q ': true' pnpm-workspace.yaml; then exit 1; fi
 echo "install-policy: ok"
 ```
 
@@ -544,7 +545,8 @@ gh release download v2.7.1 -R google/osv-scanner -p "$asset" -O osv-scanner
 want=$(gh api repos/google/osv-scanner/releases/tags/v2.7.1 --jq ".assets[] | select(.name==\"$asset\") | .digest" | sed 's/^sha256://')
 [ "$(shasum -a 256 osv-scanner | cut -d' ' -f1)" = "$want" ]
 chmod +x osv-scanner
-mkdir p && cd p
+mkdir p
+cd p
 printf '{"name":"x","private":true,"packageManager":"pnpm@12.26.0","devDependencies":{"lodash":"4.17.20"}}\n' > package.json
 printf 'minimumReleaseAge: 0\n' > pnpm-workspace.yaml
 pnpm install --no-frozen-lockfile > /dev/null
@@ -558,7 +560,7 @@ ignores 2099-01-01 > osv-scanner.toml
 ignores 2020-01-01 > osv-scanner.toml
 fail GHSA-35jh-r3h4-6jhm ../osv-scanner scan source -L pnpm-lock.yaml
 # It has no option for a blocking severity.
-! ../osv-scanner scan source --help 2>&1 | grep -qi -- '--severity'
+if ../osv-scanner scan source --help 2>&1 | grep -qi -- '--severity'; then exit 1; fi
 echo "osv: ok"
 ```
 
@@ -574,8 +576,11 @@ case "$(uname -s)-$(uname -m)" in
   *) echo "unsupported host"; exit 1 ;;
 esac
 # A copy of the tracked files, as its own repository, with secretlint installed at an exact version.
-mkdir tree && git -C "$REPO" archive HEAD | tar -x -C tree
-cd tree && git init -q . && git add -A
+mkdir tree
+git -C "$REPO" archive HEAD | tar -x -C tree
+cd tree
+git init -q .
+git add -A
 printf '{ "rules": [ { "id": "@secretlint/secretlint-rule-preset-recommend" } ] }\n' > .secretlintrc.json
 pnpm add -D secretlint@14.1.0 --save-exact > /dev/null
 git add -A
@@ -594,7 +599,10 @@ git add fixture.txt
 fail GITHUB_TOKEN pnpm exec secretlint fixture.txt
 git rm -q --cached fixture.txt
 # gitleaks, for comparison. Its binary is checked against the digest of the release.
-cd "$work" && fetch gitleaks/gitleaks v8.30.1 "gitleaks_8.30.1_$g.tar.gz" gl.tgz && mkdir gl && tar -xzf gl.tgz -C gl
+cd "$work"
+fetch gitleaks/gitleaks v8.30.1 "gitleaks_8.30.1_$g.tar.gz" gl.tgz
+mkdir gl
+tar -xzf gl.tgz -C gl
 G=$PWD/gl/gitleaks
 [ "$("$G" version)" = "8.30.1" ]
 cd tree
@@ -627,14 +635,20 @@ case "$(uname -s)-$(uname -m)" in
 esac
 fetch zizmorcore/zizmor v1.33.1 "zizmor-$z.tar.gz" zizmor.tgz
 fetch rhysd/actionlint v1.7.12 "actionlint_1.7.12_$a.tar.gz" actionlint.tgz
-mkdir bin && tar -xzf zizmor.tgz -C bin && tar -xzf actionlint.tgz -C bin
+mkdir bin
+tar -xzf zizmor.tgz -C bin
+tar -xzf actionlint.tgz -C bin
 Z=$PWD/bin/zizmor; A=$PWD/bin/actionlint
-[ "$("$Z" --version)" = "zizmor 1.33.1" ] && [ "$("$A" -version | head -1)" = "1.7.12" ]
+[ "$("$Z" --version)" = "zizmor 1.33.1" ]
+[ "$("$A" -version | head -1)" = "1.7.12" ]
 # The real workflows pass both tools, and zizmor makes no network call.
-mkdir -p real/.github && git -C "$REPO" archive HEAD .github/workflows | tar -x -C real
+mkdir -p real
+git -C "$REPO" archive HEAD .github/workflows | tar -x -C real
 (cd real && git init -q . && "$Z" --offline . > /dev/null && "$A" -shellcheck= > /dev/null)
 # Fixtures: each is a workflow that breaks one rule.
-mkdir -p fx/.github/workflows && cd fx && git init -q .
+mkdir -p fx/.github/workflows
+cd fx
+git init -q .
 sha=3d3c42e5aac5ba805825da76410c181273ba90b1
 w=.github/workflows
 printf 'on: push\npermissions:\n  contents: read\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          persist-credentials: false\n' > $w/unpinned.yml
@@ -689,7 +703,8 @@ cat > renovate.json <<'JSON'
   ]
 }
 JSON
-git add -A && git -c user.email=a@b -c user.name=n commit -qm spike
+git add -A
+git -c user.email=a@b -c user.name=n commit -qm spike
 renovate() { pnpm dlx --package=renovate@45.35.2 "$@"; }
 # The official validator accepts the configuration, and rejects a misspelled option.
 renovate renovate-config-validator --no-global --strict renovate.json > /dev/null 2>&1
