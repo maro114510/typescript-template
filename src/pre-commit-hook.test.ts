@@ -43,6 +43,10 @@ function documentedInstallCommand() {
   return command;
 }
 
+function installHook(clone: string) {
+  expect(run(documentedInstallCommand(), clone).status).toBe(0);
+}
+
 describe("the pre-commit hook in a temporary clone", () => {
   let clone: string;
 
@@ -63,7 +67,7 @@ describe("the pre-commit hook in a temporary clone", () => {
   });
 
   test("rejects a commit of an unformatted file once the documented command installed it", () => {
-    run(documentedInstallCommand(), clone);
+    installHook(clone);
     writeFileSync(join(clone, "unformatted.ts"), unformatted);
     run("git add unformatted.ts", clone);
 
@@ -75,7 +79,7 @@ describe("the pre-commit hook in a temporary clone", () => {
   }, 60_000);
 
   test("accepts a commit of a formatted file once the documented command installed it", () => {
-    run(documentedInstallCommand(), clone);
+    installHook(clone);
     writeFileSync(join(clone, "formatted.ts"), formatted);
     run("git add formatted.ts", clone);
 
@@ -86,7 +90,7 @@ describe("the pre-commit hook in a temporary clone", () => {
   }, 60_000);
 
   test("accepts a commit that stages a file the formatter ignores", () => {
-    run(documentedInstallCommand(), clone);
+    installHook(clone);
     writeFileSync(join(clone, "notes.md"), "#  Notes\n");
     run("git add notes.md", clone);
 
@@ -96,7 +100,7 @@ describe("the pre-commit hook in a temporary clone", () => {
   }, 60_000);
 
   test("checks only the staged files, so an unformatted file left unstaged does not block the commit", () => {
-    run(documentedInstallCommand(), clone);
+    installHook(clone);
     writeFileSync(join(clone, "unstaged.ts"), unformatted);
     writeFileSync(join(clone, "formatted.ts"), formatted);
     run("git add formatted.ts", clone);
