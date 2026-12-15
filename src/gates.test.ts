@@ -1,6 +1,10 @@
 import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
+import { dummyGithubToken } from "../scripts/dummy-secret.ts";
 
 const repositoryRoot = fileURLToPath(new URL("..", import.meta.url));
 
@@ -107,6 +111,36 @@ test("the dead-code gate exits zero when only an entry file exports a name no fi
     "pnpm run dead-code --directory fixtures/dead-code-passing/public-export -c ../../../knip.json",
     { cwd: repositoryRoot, encoding: "utf8", shell: true },
   );
+
+  expect(run.status).toBe(0);
+}, 60_000);
+
+// The secret is written to a temporary file at test time and never committed, so the fixture cannot trip push protection.
+function runSecretsGateOn(content: string) {
+  const directory = mkdtempSync(join(tmpdir(), "secrets-gate-"));
+  try {
+    const file = join(directory, "fixture.txt");
+    writeFileSync(file, content);
+    // One command string through the shell, because pnpm on Windows can be a .cmd shim, which only a shell starts.
+    return spawnSync(`pnpm run secrets "${file}"`, {
+      cwd: repositoryRoot,
+      encoding: "utf8",
+      shell: true,
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+test("the secrets gate exits non-zero on a file that holds a GitHub token assembled at test time", () => {
+  const run = runSecretsGateOn(`token = ${dummyGithubToken}\n`);
+
+  expect(run.status).toBeGreaterThan(0);
+  expect(`${run.stdout}${run.stderr}`).toContain("GITHUB_TOKEN");
+}, 60_000);
+
+test("the secrets gate exits zero on a file that holds no secret", () => {
+  const run = runSecretsGateOn("token = not-a-secret\n");
 
   expect(run.status).toBe(0);
 }, 60_000);

@@ -2,3 +2,5 @@ pre-commit:
   commands:
     format:
       run: pnpm exec oxfmt --check --no-error-on-unmatched-pattern {staged_files}
+    secrets:
+      run: pnpm run secrets {staged_files}
