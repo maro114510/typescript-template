@@ -20,6 +20,13 @@ const cases = [
     rejection: "TypeCheckError",
   },
   {
+    gate: "typecheck",
+    fixture: "fixtures/typecheck-failing",
+    // The fixture names its own tsconfig, because the root one includes only src and the TypeScript files at the root, and the compiler checks only files a tsconfig includes.
+    args: (fixture: string) => `-p ${fixture}/tsconfig.json`,
+    rejection: "TS2322",
+  },
+  {
     gate: "format:check",
     fixture: "fixtures/format-failing",
     // The root configuration ignores fixtures/**, and Oxfmt exits 2 on a named file it ignores, so the fixture names a configuration of its own without the pattern. It is not called .oxfmtrc.json, because Oxfmt applies a file of that name to the directory it sits in, and the root gate would then format the fixture.
