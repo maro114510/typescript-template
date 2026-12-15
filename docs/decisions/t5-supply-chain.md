@@ -255,7 +255,7 @@ allowBuilds:
 
 | Item | Decision |
 |---|---|
-| Command | `pnpm audit --json`, with no `--prod`, because the template installs only development dependencies and they run in CI |
+| Command | `pnpm audit --json --audit-level info` includes informational advisories. It omits `--prod` because the template installs only development dependencies and they run in CI |
 | Blocking severity | `high` and `critical`. `moderate`, `low`, and `info` are printed and never fail |
 | Exceptions | `audit-exceptions.json` at the root, a list of objects with `id`, a GitHub advisory identifier, `reason`, and `until`, a date. An entry excepts its advisory until that date, and an entry without a reason or with an unreadable date fails the policy |
 | After the date | The entry no longer excepts, so the advisory blocks again |
