@@ -6,6 +6,16 @@ The goal: a repository generated from this template passes CI from its first com
 
 Progress is tracked in this repository's Issues.
 
+## Pre-commit hook
+
+A pre-commit hook rejects a commit that stages an unformatted file. It is opt-in, because an automatic install would change the Git directory that every worktree shares. Installing the dependencies never installs it. CI stays the final gate.
+
+To opt in, run this once in your clone:
+
+```bash
+pnpm exec lefthook install
+```
+
 ## License
 
 [MIT](LICENSE)
