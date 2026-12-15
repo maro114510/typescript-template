@@ -1,6 +1,9 @@
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+// The severities of pnpm audit, weakest first. A severity outside this list fails the policy instead of passing unread.
+const severities = ["info", "low", "moderate", "high", "critical"];
 const blockingSeverities = ["high", "critical"];
 
 type Advisory = { id: string; severity: string };
@@ -19,13 +22,34 @@ const isCalendarDate = (value: string): boolean => {
   );
 };
 
+const parseJson = (text: string, what: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(`${what} is not valid JSON.`);
+  }
+};
+
 const advisoriesOf = (audit: unknown): Advisory[] => {
   const advisories = isRecord(audit) ? audit["advisories"] : undefined;
-  return Object.values(isRecord(advisories) ? advisories : {}).flatMap((advisory) =>
-    isRecord(advisory)
-      ? [{ id: String(advisory["github_advisory_id"]), severity: String(advisory["severity"]) }]
-      : [],
-  );
+  if (!isRecord(advisories)) {
+    // A failed audit prints an error object in place of advisories, and its code says why.
+    const error = isRecord(audit) ? JSON.stringify(audit["error"]) : undefined;
+    throw new Error(`The audit data has no advisories, so the audit did not run. ${error ?? ""}`);
+  }
+  return Object.values(advisories).map((advisory) => {
+    const id = isRecord(advisory) ? advisory["github_advisory_id"] : undefined;
+    const severity = isRecord(advisory) ? advisory["severity"] : undefined;
+    if (typeof id !== "string" || id === "") {
+      throw new Error("An advisory of the audit data has no github_advisory_id.");
+    }
+    if (typeof severity !== "string" || !severities.includes(severity)) {
+      throw new Error(
+        `${id} has the severity ${String(severity)}, which the policy does not know.`,
+      );
+    }
+    return { id, severity };
+  });
 };
 
 // Every problem is collected, so one run lists everything a person has to fix.
@@ -56,24 +80,50 @@ const exceptionsOf = (entries: unknown, problems: string[]): Exception[] => {
 };
 
 const repositoryRoot = fileURLToPath(new URL("..", import.meta.url));
-const auditFile = process.argv[2] ?? "";
-const exceptionsFile = process.argv[3] ?? `${repositoryRoot}audit-exceptions.json`;
 
-const problems: string[] = [];
-const exceptions = exceptionsOf(JSON.parse(readFileSync(exceptionsFile, "utf8")), problems);
-// An exception holds through the day of its date in UTC, and the advisory blocks again on the next day.
-const today = new Date().toISOString().slice(0, 10);
-const excepted = new Set(
-  exceptions.filter((exception) => exception.until >= today).map((exception) => exception.id),
-);
+const readAuditData = (file: string | undefined): string => {
+  if (file !== undefined) {
+    return readFileSync(file, "utf8");
+  }
+  // pnpm audit exits 1 when it finds advisories, so the exit status says nothing here and the policy reads the JSON. One command string through the shell, because pnpm on Windows can be a .cmd shim, which only a shell starts.
+  const run = spawnSync("pnpm audit --json", {
+    cwd: repositoryRoot,
+    encoding: "utf8",
+    shell: true,
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  return run.stdout;
+};
 
-const blocking = advisoriesOf(JSON.parse(readFileSync(auditFile, "utf8"))).filter(
-  (advisory) => blockingSeverities.includes(advisory.severity) && !excepted.has(advisory.id),
-);
-for (const problem of problems) {
-  console.error(problem);
+const main = (): number => {
+  const exceptionsFile = process.argv[3] ?? `${repositoryRoot}audit-exceptions.json`;
+  const problems: string[] = [];
+  const exceptions = exceptionsOf(
+    parseJson(readFileSync(exceptionsFile, "utf8"), "The exceptions file"),
+    problems,
+  );
+  for (const problem of problems) {
+    console.error(problem);
+  }
+
+  const advisories = advisoriesOf(parseJson(readAuditData(process.argv[2]), "The audit data"));
+  // An exception holds through the day of its date in UTC, and the advisory blocks again on the next day.
+  const today = new Date().toISOString().slice(0, 10);
+  const excepted = new Set(
+    exceptions.filter((exception) => exception.until >= today).map((exception) => exception.id),
+  );
+  const blocking = advisories.filter(
+    (advisory) => blockingSeverities.includes(advisory.severity) && !excepted.has(advisory.id),
+  );
+  for (const advisory of blocking) {
+    console.log(advisory.id);
+  }
+  return problems.length > 0 || blocking.length > 0 ? 1 : 0;
+};
+
+try {
+  process.exitCode = main();
+} catch (error) {
+  console.error(error instanceof Error ? error.message : error);
+  process.exitCode = 1;
 }
-for (const advisory of blocking) {
-  console.log(advisory.id);
-}
-process.exitCode = problems.length > 0 || blocking.length > 0 ? 1 : 0;

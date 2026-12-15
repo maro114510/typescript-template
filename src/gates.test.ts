@@ -368,11 +368,16 @@ test.each([
 
 test("the audit policy exits non-zero when the registry cannot be reached", () => {
   // No file is given, so the policy runs the audit itself, against a registry nothing listens on.
-  const run = spawnSync("pnpm run audit-policy", {
+  const run = spawnSync(`"${process.execPath}" scripts/audit-policy.ts`, {
     cwd: repositoryRoot,
     encoding: "utf8",
     shell: true,
-    env: { ...process.env, pnpm_config_registry: "http://127.0.0.1:9/" },
+    // No retry, because pnpm retries a refused connection for a minute.
+    env: {
+      ...process.env,
+      pnpm_config_registry: "http://127.0.0.1:9/",
+      pnpm_config_fetch_retries: "0",
+    },
   });
 
   expect(run.status).toBeGreaterThan(0);
