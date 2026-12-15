@@ -19,6 +19,13 @@ const cases = [
     args: (fixture: string) => `--dir ${fixture} --typecheck.tsconfig ${fixture}/tsconfig.json`,
     rejection: "TypeCheckError",
   },
+  {
+    gate: "format:check",
+    fixture: "fixtures/format-failing",
+    // The root configuration ignores fixtures/**, and Oxfmt exits 2 on a named file it ignores, so the fixture names a configuration of its own without the pattern. It is not called .oxfmtrc.json, because Oxfmt applies a file of that name to the directory it sits in, and the root gate would then format the fixture.
+    args: (fixture: string) => `-c ${fixture}/config.json ${fixture}/misformatted.ts`,
+    rejection: "Format issues found",
+  },
 ];
 
 test.each(cases)(
