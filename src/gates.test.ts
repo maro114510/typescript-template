@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -171,3 +171,46 @@ test("the audit policy exits non-zero and names the advisory on a recorded advis
   expect(run.status).toBeGreaterThan(0);
   expect(`${run.stdout}${run.stderr}`).toContain("GHSA-35jh-r3h4-6jhm");
 }, 60_000);
+
+// The advisory of the high recording with another severity, written to a temporary directory at test time, so the cases differ from the recording in the severity only.
+function runAuditPolicyOnSeverity(severity: string) {
+  const directory = mkdtempSync(join(tmpdir(), "audit-policy-"));
+  try {
+    const recorded = JSON.parse(
+      readFileSync(join(repositoryRoot, "fixtures/audit-failing/high-advisory.json"), "utf8"),
+    ) as { advisories: Record<string, { severity: string }> };
+    for (const advisory of Object.values(recorded.advisories)) {
+      advisory.severity = severity;
+    }
+    const file = join(directory, "audit.json");
+    writeFileSync(file, JSON.stringify(recorded));
+    return runAuditPolicyOn(file);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+test("the audit policy exits non-zero on a recorded advisory at critical severity", () => {
+  const run = runAuditPolicyOnSeverity("critical");
+
+  expect(run.status).toBeGreaterThan(0);
+  expect(`${run.stdout}${run.stderr}`).toContain("GHSA-35jh-r3h4-6jhm");
+}, 60_000);
+
+test("the audit policy exits zero on a recorded advisory at moderate severity", () => {
+  const run = runAuditPolicyOn(
+    join(repositoryRoot, "fixtures/audit-passing/moderate-advisory.json"),
+  );
+
+  expect(run.status).toBe(0);
+}, 60_000);
+
+test.each(["low", "info"])(
+  "the audit policy exits zero on a recorded advisory at %s severity",
+  (severity) => {
+    const run = runAuditPolicyOnSeverity(severity);
+
+    expect(run.status).toBe(0);
+  },
+  60_000,
+);
