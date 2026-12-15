@@ -12,7 +12,7 @@ import { devNull, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { dummyGithubToken } from "./dummy-secret.ts";
+import { dummyGithubToken } from "../scripts/dummy-secret.ts";
 
 const repositoryRoot = fileURLToPath(new URL("..", import.meta.url));
 
