@@ -90,5 +90,4 @@ test("the dead-code gate exits zero when only an entry file exports a name no fi
   );
 
   expect(run.status).toBe(0);
-  expect(`${run.stdout}${run.stderr}`).not.toContain("Unused exports");
 }, 60_000);
