@@ -94,7 +94,7 @@ Findings that drive the decision:
 | Assets reach the release | No. Assets of a published immutable release cannot be added [S1] [S10] | Yes. The documentation recommends it [S1] | Yes |
 | The tag and assets are locked after publishing | Yes | Yes | No |
 | A release attestation exists | Yes | Yes. `gh release verify` and `gh release verify-asset` check it [S1] [S17] | No |
-| The checksum can be compared before the release is visible | No | Yes, while it is a draft | Yes |
+| The checksum can be compared before the release is visible | No | Yes, by downloading the attached tarball while the release is a draft [S17] [S21] | Yes |
 
 The draft order is the only one that gives both the attached tarball and the lock. A release made while immutability is off stays mutable for good, because immutability applies to future releases only [S2], so the owner must enable the setting before the first release.
 
@@ -191,8 +191,8 @@ flowchart TD
 |---|---|---|
 | 1 | Release PR job | release-please opens or updates the PR. When the PR is merged it creates the tag reference at the merge commit, then a draft release for that tag, and outputs the tag and the commit [S9] |
 | 2 | Package job | Checks out that commit, builds and packs once with the same procedure as the dry run of the pull request [I4], and records `sha256` of the tarball in a checksum file next to it |
-| 3 | Publish job | Checks the tarball against the checksum file, uploads both to the draft, reads the digest that GitHub computed for the uploaded tarball, and stops unless it equals the recorded checksum |
-| 4 | Publish job | Publishes the draft, which locks the tag and the assets and creates the attestation [S1] |
+| 3 | Publish job | Checks the tarball against the package job's checksum file and uploads both to the draft. With the App token, downloads the attached tarball into a separate directory using `gh release download` for that tag and filename [S17] [S21]. Computes SHA-256 from the downloaded bytes and stops if the download fails or the hash differs from the package job's recorded checksum |
+| 4 | Publish job | Publishes the verified draft for the existing tag. With immutability enabled, publishing locks the tag and assets and creates the attestation [S1] [S20] |
 
 | Item | Decision |
 |---|---|
@@ -248,10 +248,12 @@ Each check ran on 2026-12-15 through the script named in the first column. The s
 | `github-read.sh` | The release of zizmor v1.33.1 has `immutable: true`, `gh release verify` and `gh release verify-asset` exit 0 for it, and an asset with one byte appended fails with `does not contain subject`. The digest in the release API equals the SHA-256 of the downloaded asset. The commits behind the pins exist, and the release of `actions/create-github-app-token` v3.4.0 is immutable. On this repository immutable releases read `false`, the setting that lets Actions create pull requests reads `false`, squash merging is the only merge method allowed, and the squash settings read `COMMIT_OR_PR_TITLE COMMIT_MESSAGES`. The Actions variables list is empty |
 | `action-dist.sh` | After `npm clean-install` and `npm run build`, the work tree of release-please-action v5.0.3 is clean. The work tree of v5.0.2 has `dist/index.js` modified |
 
+GitHub documents creating a draft for an existing tag and publishing it with immutability enabled [S1] [S20]. The public `roam-code` v14.2.3 tag-push workflow uses the existing tag, downloads and verifies the attached draft assets, and then publishes. Its publish step succeeded. The REST release record shows the assets were uploaded during that step, before `published_at`, and reports `draft: false` and `immutable: true` [S21].
+
 Not verified:
 
 - Any write to GitHub. No release, tag, draft, App, token, or variable was created. The first release end to end belongs to [I5].
-- That the draft a repository creates with `force-tag-creation` can be published as an immutable release when its tag already exists, and that GitHub computes `digest` for an asset uploaded to a draft. The spike reads `digest` on a published release only.
+- The end-to-end run of this repository's workflow with its App token and the draft created by release-please. In [I5], check that the tag already points at the merge commit, that the publish job verifies the downloaded draft tarball against the package job's checksum, and that the same draft becomes immutable.
 - That the release PR of an App gets CI without a click, and that the release PR of `GITHUB_TOKEN` waits for approval. Both come from the documentation, and the rollout comment of the feature file says the approval state is still rolling out [S4].
 - That release-please finds the merged release PR when it is squash merged, and the behavior of a rerun after a failed attach. Both come from reading the source.
 - That `gh release upload --clobber` on a draft replaces an asset.
@@ -302,9 +304,11 @@ All sources were accessed on 2026-12-15.
 | S14 | https://github.com/release-drafter/release-drafter/blob/v7.11.0/README.md | 2026-12-15 | Draft release notes, and the resolver of the next version |
 | S15 | https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/configuring-commit-squashing-for-pull-requests | 2026-12-15 | The default squash message and its single-commit rule |
 | S16 | https://docs.github.com/en/actions/reference/workflows-and-actions/contexts | 2026-12-15 | `vars` in the condition of a job, and a missing property as an empty string |
-| S17 | https://cli.github.com/manual/gh_release_verify and https://cli.github.com/manual/gh_release_verify-asset | 2026-12-15 | The two verify commands |
+| S17 | https://cli.github.com/manual/gh_release_verify, https://cli.github.com/manual/gh_release_verify-asset, and https://cli.github.com/manual/gh_release_download | 2026-12-15 | The two verify commands and downloading a release asset by tag and filename |
 | S18 | https://docs.github.com/en/repositories/creating-and-managing-repositories/creating-a-repository-from-a-template | 2026-12-15 | What a repository generated from a template starts with |
 | S19 | https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository | 2026-12-15 | The setting that lets Actions create and approve pull requests |
+| S20 | https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository#creating-a-release and https://docs.github.com/en/rest/releases/releases#update-a-release | 2026-12-15 | Choosing an existing tag for a draft and publishing the draft for that tag |
+| S21 | https://github.com/Cranot/roam-code/blob/v14.2.3/.github/workflows/publish.yml, https://github.com/Cranot/roam-code/actions/runs/45677955809/job/139435077447, and https://api.github.com/repos/Cranot/roam-code/releases/tags/v14.2.3 | 2026-12-15 | Successful existing-tag publication as an immutable release after downloading and verifying draft assets |
 
 Versions named in this record. The npm packages were each checked with `pnpm view <package>@<version> version` on 2026-12-15: `release-please@17.12.0`, `ajv@8.17.1`, `pnpm@12.26.0`, `@changesets/cli@3.2.0`, `semantic-release@26.0.2`, and `@semantic-release/github@13.0.0`. The tags of the actions were each checked with the GitHub tag reference API on the same day: `googleapis/release-please-action` v5.0.3 and v5.0.2, `actions/create-github-app-token` v3.4.0, `changesets/action` v2.1.2, `release-drafter/release-drafter` v7.11.0, and `zizmorcore/zizmor` v1.33.1. The Node.js version 26.13.0 was checked against the index of nodejs.org, which is https://nodejs.org/dist/index.json.
 
@@ -557,7 +561,7 @@ gh release verify v1.33.1 -R zizmorcore/zizmor > /dev/null
 cd "$work"
 gh release download v1.33.1 -R zizmorcore/zizmor -p 'zizmor-x86_64-unknown-linux-gnu.tar.gz' -O asset.tgz
 gh release verify-asset v1.33.1 asset.tgz -R zizmorcore/zizmor > /dev/null
-# A release asset carries the digest that GitHub computed, the value that the publish job compares with the recorded checksum.
+# Compare the published asset's REST digest with the downloaded bytes.
 want=$(gh api repos/zizmorcore/zizmor/releases/tags/v1.33.1 --jq '.assets[] | select(.name=="zizmor-x86_64-unknown-linux-gnu.tar.gz") | .digest')
 [ "$want" = "sha256:$(shasum -a 256 asset.tgz | cut -d' ' -f1)" ]
 printf 'x' >> asset.tgz
