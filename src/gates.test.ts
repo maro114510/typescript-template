@@ -33,6 +33,19 @@ const cases = [
     args: (fixture: string) => `-c ${fixture}/config.json ${fixture}/misformatted.ts`,
     rejection: "Format issues found",
   },
+  // The root configuration ignores fixtures/**, and Oxlint exits 1 with "No files found to lint" on a named file it ignores, so the fixtures name a configuration of their own that extends the root one without inheriting the pattern. It is not called .oxlintrc.json, because Oxlint applies a file of that name to the directory it sits in. The fixtures name a tsconfig of their own, because the type-aware rules need one that includes the file.
+  {
+    gate: "lint",
+    fixture: "fixtures/lint-failing/unhandled-promise.ts",
+    args: (fixture: string) => `-c fixtures/lint-failing/config.json ${fixture}`,
+    rejection: "no-floating-promises",
+  },
+  {
+    gate: "lint",
+    fixture: "fixtures/lint-failing/unsafe-any.ts",
+    args: (fixture: string) => `-c fixtures/lint-failing/config.json ${fixture}`,
+    rejection: "no-unsafe-assignment",
+  },
 ];
 
 test.each(cases)(
