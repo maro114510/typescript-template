@@ -18,7 +18,8 @@
     "start": "node dist/main.js",
     "test": "vitest run",
     "coverage": "vitest run --coverage",
-    "check": "pnpm run coverage && pnpm run build",
+    "test:types": "vitest run --typecheck.only",
+    "check": "pnpm run coverage && pnpm run test:types && pnpm run build",
     "pr-title": "commitlint"
   },
   "devDependencies": {
