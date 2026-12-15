@@ -314,3 +314,67 @@ test("the audit policy exits zero on a high advisory whose exception ends today"
 
   expect(run.status).toBe(0);
 }, 60_000);
+
+function runAuditPolicyOnContent(content: string) {
+  const directory = mkdtempSync(join(tmpdir(), "audit-policy-"));
+  try {
+    const file = join(directory, "audit.json");
+    writeFileSync(file, content);
+    return runAuditPolicyOn(file);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+test("the audit policy exits zero on audit data with no advisories", () => {
+  const run = runAuditPolicyOnContent('{"advisories":{}}');
+
+  expect(run.status).toBe(0);
+}, 60_000);
+
+// An audit that failed must never read as a clean one, because a pass would hide every advisory.
+test.each([
+  {
+    name: "text that is not JSON",
+    content: "ERR_PNPM_AUDIT_BAD_RESPONSE",
+    complaint: "The audit data is not valid JSON",
+  },
+  {
+    name: "an error answer with no advisories",
+    content: '{"error":{"code":"ERR_PNPM_AUDIT_BAD_RESPONSE","message":"Failed to request"}}',
+    complaint: "ERR_PNPM_AUDIT_BAD_RESPONSE",
+  },
+  {
+    name: "an advisory without an identifier",
+    content: '{"advisories":{"1":{"severity":"high","module_name":"lodash"}}}',
+    complaint: "github_advisory_id",
+  },
+  {
+    name: "an advisory with a severity it does not know",
+    content:
+      '{"advisories":{"1":{"github_advisory_id":"GHSA-35jh-r3h4-6jhm","severity":"severe","module_name":"lodash"}}}',
+    complaint: "severe",
+  },
+])(
+  "the audit policy exits non-zero on $name",
+  ({ content, complaint }) => {
+    const run = runAuditPolicyOnContent(content);
+
+    expect(run.status).toBeGreaterThan(0);
+    expect(`${run.stdout}${run.stderr}`).toContain(complaint);
+  },
+  60_000,
+);
+
+test("the audit policy exits non-zero when the registry cannot be reached", () => {
+  // No file is given, so the policy runs the audit itself, against a registry nothing listens on.
+  const run = spawnSync("pnpm run audit-policy", {
+    cwd: repositoryRoot,
+    encoding: "utf8",
+    shell: true,
+    env: { ...process.env, pnpm_config_registry: "http://127.0.0.1:9/" },
+  });
+
+  expect(run.status).toBeGreaterThan(0);
+  expect(`${run.stdout}${run.stderr}`).toContain("ERR_PNPM_AUDIT_BAD_RESPONSE");
+}, 60_000);
