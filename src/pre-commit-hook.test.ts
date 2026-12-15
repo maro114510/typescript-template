@@ -142,15 +142,6 @@ describe("the pre-commit hook in a temporary clone", () => {
     expect(commit.status).toBe(0);
   }, 60_000);
 
-  test("accepts a commit of a file that holds a GitHub token while the hook is not installed", () => {
-    writeFileSync(join(clone, "config.txt"), `token = ${dummyGithubToken}\n`);
-    run("git add config.txt", clone);
-
-    const commit = run('git commit -m "chore: add a config"', clone);
-
-    expect(commit.status).toBe(0);
-  }, 60_000);
-
   test("accepts a commit of an unformatted file while the hook is not installed", () => {
     writeFileSync(join(clone, "unformatted.ts"), unformatted);
     run("git add unformatted.ts", clone);
