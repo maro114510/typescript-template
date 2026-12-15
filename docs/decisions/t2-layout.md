@@ -129,7 +129,7 @@ Every caller, a developer, CI, the hook, or an agent, runs a script with `pnpm r
 | `test` | Runs every test once, never in watch mode. Exits non-zero when any test fails | No | Nothing | No, while `coverage` exists. Until then, yes |
 | `coverage` | Runs the same tests as `test` with coverage over every source file. Exits non-zero when a test fails or a threshold of the test record is missed | No | `coverage` | Yes, in place of `test` |
 | `test:types` | Runs the type-level tests with the official compiler as the judge. Exits non-zero when a type expectation fails | No | Nothing | Yes |
-| `pack:check` | Packs the tarball, compares its file list with the list [T4] allows, then installs it into a temporary project outside the repository on the consumer minimum and imports it and resolves its types there. Exits non-zero on any difference or failure | No | A temporary directory outside the repository, removed afterwards | The package contract Issue decides: in `check`, or a named CI job [I7] |
+| `pack:check` | Packs the tarball, compares its file list with the list [T4] allows, then installs it into a temporary project outside the repository on the consumer minimum and imports it and resolves its types there. Exits non-zero on any difference or failure | No | A temporary directory outside the repository, removed afterwards | Yes, after `build` [I7] |
 | `pr-title` | Reads one PR title from standard input. Exits non-zero unless it follows Conventional Commits | No | Nothing | No. It needs a title, which only the PR workflow supplies |
 | `check` | Runs every gate marked yes, in the order below, each through `pnpm run`, joined by `&&`. Exits non-zero when any gate fails, and runs no later gate. Never runs a script that changes tracked files | No | `dist`, `coverage` | Not applicable |
 
@@ -137,10 +137,10 @@ The order of `check`, cheapest and most local first, with the build last so that
 
 ```mermaid
 flowchart LR
-  A[format:check] --> B[typecheck] --> C[strip-types] --> D[lint] --> E[dead-code] --> F[workflows] --> G[secrets] --> H[coverage] --> I[test:types] --> J[build]
+  A[format:check] --> B[typecheck] --> C[strip-types] --> D[lint] --> E[dead-code] --> F[workflows] --> G[secrets] --> H[coverage] --> I[test:types] --> J[build] --> K[pack:check]
 ```
 
-When the package contract Issue puts `pack:check` in `check`, it runs after `build`. A gate joins `check` in the Issue that adds it, at its place in this order. Until then the name is reserved and `check` does not list it. `test` takes the place of `coverage` until the coverage Issue adds `coverage`.
+`pack:check` runs after `build`. A gate joins `check` in the Issue that adds it, at its place in this order. Until then the name is reserved and `check` does not list it. `test` takes the place of `coverage` until the coverage Issue adds `coverage`.
 
 Rules every script follows:
 
