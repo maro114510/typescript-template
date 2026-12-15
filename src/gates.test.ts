@@ -22,7 +22,7 @@ const cases = [
   {
     gate: "typecheck",
     fixture: "fixtures/typecheck-failing",
-    // The fixture names its own tsconfig, because the root one includes only src and the root configuration files, and the compiler checks only files a tsconfig includes.
+    // The fixture names its own tsconfig, because the root one includes only src and the TypeScript files at the root, and the compiler checks only files a tsconfig includes.
     args: (fixture: string) => `-p ${fixture}/tsconfig.json`,
     rejection: "TS2322",
   },
