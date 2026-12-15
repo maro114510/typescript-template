@@ -56,6 +56,24 @@ jobs:
         env:
           pnpm_config_runtime_on_fail: ignore
 
+  renovate-config:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: ci-renovate-config-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Reads the pnpm version from packageManager in package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # Installs the Node.js that devEngines.runtime pins, which dlx runs the validator on. Renovate needs Node.js 26.13.1 or later.
+      - run: pnpm install --frozen-lockfile
+      # Renovate is no dependency of the repository, because it brings about 600 packages and four install scripts that the allowlist would have to deny.
+      # The version is the newest one that clears minimumReleaseAge, because dlx applies it and an exact version younger than 3 days fails the install. Raise it once a newer one is 3 days old.
+      - run: pnpm dlx --package=renovate@45.30.3 renovate-config-validator --no-global --strict renovate.json
+
   smoke:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
