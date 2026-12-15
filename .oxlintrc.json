@@ -1,0 +1,22 @@
+{
+  "options": { "typeAware": true },
+  "plugins": ["typescript", "vitest"],
+  "categories": { "correctness": "off" },
+  "ignorePatterns": ["fixtures/**"],
+  "rules": {
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": ["error", { "checksConditionals": false }],
+    "typescript/await-thenable": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-unsafe-argument": "error",
+    "typescript/no-unsafe-assignment": "error",
+    "typescript/no-unsafe-call": "error",
+    "typescript/no-unsafe-member-access": "error",
+    "typescript/no-unsafe-return": "error",
+    "typescript/use-unknown-in-catch-callback-variable": "error",
+    "typescript/no-unnecessary-type-assertion": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    "eslint/no-unused-vars": "error",
+    "vitest/no-disabled-tests": "error"
+  }
+}
