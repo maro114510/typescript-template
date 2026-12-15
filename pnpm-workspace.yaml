@@ -1,10 +1,6 @@
-# Install policy. See docs/decisions/t5-supply-chain.md.
-
-# Minutes a version must have been published before pnpm installs it, which is 3 days. A frozen install re-checks every lockfile entry against it.
-# Exception for an urgent security fix: add one `name@version` entry to minimumReleaseAgeExclude in the same pull request as the fix, with a comment naming the advisory. It matches that exact version only.
+# 3 days, in minutes. An urgent security fix is the one exception: add its exact `name@version` to minimumReleaseAgeExclude in the fix's pull request, with a comment naming the advisory.
 minimumReleaseAge: 4320
 
-# The allowlist is empty: no dependency may run an install script. A new dependency with one fails the install with ERR_PNPM_IGNORED_BUILDS, and a person records true or false here with a reason in the same pull request.
 allowBuilds:
   # Its script writes a Git hook, and the hook is opt-in.
   lefthook: false
