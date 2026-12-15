@@ -72,7 +72,7 @@ The criteria come from the Issue and from earlier records: one owner per concern
 | Criterion | Dependabot | Renovate hosted | Renovate self-hosted |
 |---|---|---|---|
 | Updates `package.json` dependencies and the SHA pins of Actions with their version comment | Yes [S2] | Yes, observed in the lookup of the Checks section [S4] [S5] | Same |
-| Updates `packageManager` and `devEngines.runtime`, which the Issue names as the runtime | Not documented, and a search of its source found no code that edits either field. Counted as not met | Yes, both found as dependency types in the lookup [S4] | Same |
+| Updates `packageManager` and `devEngines.runtime`, the pins of the runtime [R2] | Not documented, and a search of its source found no code that edits either field. Counted as not met | Yes, both found as dependency types in the lookup [S4] | Same |
 | A validator that a CI job can run on the configuration | None found in the options reference [S1]. A JSON schema exists in a community catalog, not from GitHub | `renovate-config-validator`, exit 0 on the configuration and 1 on a misspelled option [S10] | Same |
 | Waits for a minimum release age | `cooldown`, 3 days by default for version updates, never for security updates [S1] | `minimumReleaseAge` per version, with a pending status check, and security updates wait the age of `vulnerabilityAlerts`, null by default [S6] [S24] | Same |
 | Extra credential or permission | None | App with read and write on Code, Workflows, Pull requests, and more [S8] | A long-lived token as a secret [S9] |
@@ -82,7 +82,7 @@ The criteria come from the Issue and from earlier records: one owner per concern
 Findings that drive the decision:
 
 - The update Issue must cover the runtime, the package dependencies, the toolchain versions, and the Actions, and its verification asks for an official validator [I6]. Only Renovate meets both with evidence. The lookup found `devEngines.runtime` and `packageManager` as dependency types and offered updates for both.
-- The lookup also showed what the configuration must guard. Without a rule it offered `@types/node` 26, which would break the pin that follows the consumer minimum Node.js 24 [R1], and it read the manifest of a harness fixture. With the two rules of the Decision section it did neither, and it left `engines.node`, the consumer minimum, without an update.
+- The lookup also showed what the configuration must guard. Without a rule it offered `@types/node` 26, which would break the pin that follows the consumer minimum Node.js 24 [R1], and it read the manifest of a harness fixture, which every normal gate leaves out [R4]. With the two rules of the Decision section it did neither, and it left `engines.node`, the consumer minimum, without an update.
 - pnpm re-checks the age of every lockfile entry in a frozen install, so a pull request that holds a version younger than the age fails CI. Renovate takes the larger of its own age and the age of the package manager only with the experimental `minimumReleaseAgePackageManagerSync` [S6]. Setting the same age in both, plus the default buffer of 30 minutes, keeps its pull requests above pnpm's age without the experimental option.
 - Renovate is a hosted app with write permission on workflows [S8]. The cost is accepted because the pull requests it opens are reviewed and never merged by it, and the workflows keep `contents: read` [R3]. Self-hosting is worse, because it adds a token that lives in the repository.
 - A lookup that read the real tree offered a version of knip, oxfmt, oxlint, and lefthook that was older than the newest one. The newest was younger than 3 days, so the age filter works as the table says.
@@ -335,7 +335,7 @@ Not verified:
 
 - Linux and Windows runs of the spike scripts, which ran on macOS arm64 only. The Linux and Windows installs are covered by the CI run above.
 - Whether the Renovate app is installed, and whether it is free for this repository.
-- The pull requests of Renovate: that its update of `devEngines.runtime` rewrites the runtime entry of `pnpm-lock.yaml`, that a security pull request passes the frozen install of pnpm inside its first 3 days, and the lockfile maintenance. A lookup creates no branch.
+- The pull requests of Renovate: that its update of `devEngines.runtime` rewrites the runtime entry of `pnpm-lock.yaml`, which [R2] left open, that a security pull request passes the frozen install of pnpm inside its first 3 days, and the lockfile maintenance. A lookup creates no branch.
 - Whether hosted Dependabot updates `packageManager`, which the documentation does not say.
 - A private repository of any plan. The table of GitHub features for private repositories comes from the documentation.
 - Whether the secret scanning setting of this public repository reads disabled because it was turned off or because the interface differs from the documentation, which says it runs automatically on public repositories.
@@ -402,7 +402,7 @@ All sources were accessed on 2026-12-15.
 | S23 | https://docs.github.com/en/code-security/secret-scanning/enabling-secret-scanning-features/enabling-secret-scanning-for-your-repository, https://docs.github.com/en/code-security/concepts/secret-security/push-protection, https://docs.github.com/en/code-security/concepts/supply-chain-security/about-dependency-review, https://docs.github.com/en/code-security/concepts/code-scanning/about-code-scanning, and https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets | 2026-12-15 | Which repositories get each feature, and the default of push protection |
 | S24 | https://docs.renovatebot.com/configuration-options/ | 2026-12-15 | The defaults of `vulnerabilityAlerts`, which ignore the caps and the schedule and wait no minimum release age |
 
-Versions named in this record. The npm packages were each checked with `pnpm view <package>@<version> version` on 2026-12-15: `secretlint@14.1.0`, `renovate@45.35.2`, `lefthook@2.3.1`, `lodash@4.17.20`, `is-number@7.0.0`, `is-number@6.0.0`, and `pnpm@12.26.0`. The tools that ship as binaries were each checked with the GitHub release API on the same day: `zizmor` v1.33.1, `actionlint` v1.7.12, `gitleaks` v8.30.1, `osv-scanner` v2.7.1, `trufflehog` v3.100.1, and `detect-secrets` v1.5.0.
+Versions named in this record. The npm packages were each checked with `pnpm view <package>@<version> version` on 2026-12-15: `secretlint@14.1.0`, `renovate@45.35.2`, `lefthook@2.3.1`, `lodash@4.17.20`, `is-number@7.0.0`, `is-number@6.0.0`, and `pnpm@12.26.0`. The Node.js versions 26.13.0, 26.13.1, and 24.22.3 were checked against the index of nodejs.org, which is https://nodejs.org/dist/index.json. The tools that ship as binaries were each checked with the GitHub release API on the same day: `zizmor` v1.33.1, `actionlint` v1.7.12, `gitleaks` v8.30.1, `osv-scanner` v2.7.1, `trufflehog` v3.100.1, and `detect-secrets` v1.5.0.
 
 ## Spike scripts
 
