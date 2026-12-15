@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -11,6 +12,7 @@ import { devNull, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { dummyGithubToken } from "../scripts/dummy-secret.ts";
 
 const repositoryRoot = fileURLToPath(new URL("..", import.meta.url));
 
@@ -52,8 +54,15 @@ describe("the pre-commit hook in a temporary clone", () => {
 
   beforeEach(() => {
     clone = mkdtempSync(join(tmpdir(), "pre-commit-hook-"));
-    // The clone takes the hook configuration, the formatter configuration, and the installed tools from this repository, so the test judges the files that the gate and the hook really use.
-    for (const file of ["lefthook.yml", ".oxfmtrc.json", "package.json"]) {
+    // The clone takes the hook configuration, the formatter and secret scanner configurations, and the installed tools from this repository, so the test judges the files that the gate and the hook really use.
+    mkdirSync(join(clone, "scripts"));
+    for (const file of [
+      "lefthook.yml",
+      ".oxfmtrc.json",
+      ".secretlintrc.json",
+      "package.json",
+      "scripts/secrets.ts",
+    ]) {
       copyFileSync(join(repositoryRoot, file), join(clone, file));
     }
     symlinkSync(join(repositoryRoot, "node_modules"), join(clone, "node_modules"), "junction");
@@ -102,6 +111,29 @@ describe("the pre-commit hook in a temporary clone", () => {
   test("checks only the staged files, so an unformatted file left unstaged does not block the commit", () => {
     installHook(clone);
     writeFileSync(join(clone, "unstaged.ts"), unformatted);
+    writeFileSync(join(clone, "formatted.ts"), formatted);
+    run("git add formatted.ts", clone);
+
+    const commit = run('git commit -m "chore: add a formatted file"', clone);
+
+    expect(commit.status).toBe(0);
+  }, 60_000);
+
+  test("rejects a commit of a file that holds a GitHub token assembled at test time once the documented command installed the hook", () => {
+    installHook(clone);
+    writeFileSync(join(clone, "config.txt"), `token = ${dummyGithubToken}\n`);
+    run("git add config.txt", clone);
+
+    const commit = run('git commit -m "chore: add a config"', clone);
+
+    expect(commit.status).toBeGreaterThan(0);
+    expect(commit.output).toContain("GITHUB_TOKEN");
+    expect(run("git rev-parse --verify HEAD", clone).status).toBeGreaterThan(0);
+  }, 60_000);
+
+  test("scans only the staged files, so a secret left unstaged does not block the commit", () => {
+    installHook(clone);
+    writeFileSync(join(clone, "unstaged.txt"), `token = ${dummyGithubToken}\n`);
     writeFileSync(join(clone, "formatted.ts"), formatted);
     run("git add formatted.ts", clone);
 
