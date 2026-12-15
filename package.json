@@ -24,7 +24,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "lint": "oxlint --deny-warnings",
     "dead-code": "knip",
-    "check": "pnpm run format:check && pnpm run typecheck && pnpm run lint && pnpm run dead-code && pnpm run coverage && pnpm run test:types && pnpm run build",
+    "workflows": "node scripts/workflows.ts",
+    "check": "pnpm run format:check && pnpm run typecheck && pnpm run lint && pnpm run dead-code && pnpm run workflows && pnpm run coverage && pnpm run test:types && pnpm run build",
     "pr-title": "commitlint"
   },
   "devDependencies": {
