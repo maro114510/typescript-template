@@ -155,6 +155,9 @@ test("the workflows gate exits zero on a pinned workflow whose job sets least pr
   expect(run.status).toBe(0);
 }, 60_000);
 
+const highAdvisory = join(repositoryRoot, "fixtures/audit-failing/high-advisory.json");
+const moderateAdvisory = join(repositoryRoot, "fixtures/audit-passing/moderate-advisory.json");
+
 // The recorded data is the JSON that pnpm audit --json printed for a package with known advisories, so the policy is proven without the registry.
 function runAuditPolicyOn(auditFile: string) {
   // One command string through the shell, because pnpm on Windows can be a .cmd shim, which only a shell starts.
@@ -205,6 +208,13 @@ test("the audit policy exits zero on a recorded advisory at moderate severity", 
   expect(run.status).toBe(0);
 }, 60_000);
 
+test("the audit policy prints a recorded advisory at moderate severity with its package and does not fail", () => {
+  const run = runAuditPolicyOn(moderateAdvisory);
+
+  expect(run.status).toBe(0);
+  expect(run.stdout).toContain("GHSA-29mw-wpgm-hmr9 moderate lodash");
+}, 60_000);
+
 test.each(["low", "info"])(
   "the audit policy exits zero on a recorded advisory at %s severity",
   (severity) => {
@@ -214,9 +224,6 @@ test.each(["low", "info"])(
   },
   60_000,
 );
-
-const highAdvisory = join(repositoryRoot, "fixtures/audit-failing/high-advisory.json");
-const moderateAdvisory = join(repositoryRoot, "fixtures/audit-passing/moderate-advisory.json");
 
 // The exceptions are written to a temporary file at test time. The dates are far from today on both sides, so the cases never depend on the day they run.
 function runAuditPolicyWithExceptions(auditFile: string, exceptions: unknown) {
@@ -343,6 +350,12 @@ test.each([
     name: "an error answer with no advisories",
     content: '{"error":{"code":"ERR_PNPM_AUDIT_BAD_RESPONSE","message":"Failed to request"}}',
     complaint: "ERR_PNPM_AUDIT_BAD_RESPONSE",
+  },
+  {
+    name: "an advisory without a severity",
+    content:
+      '{"advisories":{"1":{"github_advisory_id":"GHSA-35jh-r3h4-6jhm","module_name":"lodash"}}}',
+    complaint: "severity",
   },
 ])(
   "the audit policy exits non-zero on $name",
