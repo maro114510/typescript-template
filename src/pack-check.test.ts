@@ -27,8 +27,11 @@ const passingFiles: Record<string, string> = {
   "src/index.ts": 'export const greeting = "Hello";\n',
   "src/index.test.ts": "export {};\n",
   "src/index.test-d.ts": "export {};\n",
+  "src/nested/helper.ts": "export const helper = true;\n",
   "dist/index.js": 'export const greeting = "Hello";\n',
   "dist/index.d.ts": 'export declare const greeting = "Hello";\n',
+  "dist/nested/helper.js": "export const helper = true;\n",
+  "dist/nested/helper.d.ts": "export declare const helper = true;\n",
 };
 
 type Change = {
@@ -114,8 +117,31 @@ test.each([
     change: { manifest: { engines: { node: "24" } } },
     complaint: "engines.node",
   },
+  {
+    name: "a map that exports every file of dist",
+    change: {
+      manifest: { exports: { ...passingManifest.exports, "./dist/*": "./dist/*" } },
+    },
+    complaint: "./dist/*",
+  },
+  {
+    name: "an alias added to the exports map only when packed",
+    change: {
+      manifest: {
+        publishConfig: { exports: { ...passingManifest.exports, "./alias": "./dist/index.js" } },
+      },
+    },
+    complaint: "./alias",
+  },
+  {
+    name: "a map that leaves out package.json",
+    change: {
+      manifest: { exports: { ".": passingManifest.exports["."] } },
+    },
+    complaint: "./package.json",
+  },
 ])(
-  "the pack check exits non-zero and names the file on $name",
+  "the pack check exits non-zero and reports the contract violation on $name",
   ({ change, complaint }) => {
     const run = runPackCheckOn(change);
 
@@ -139,24 +165,16 @@ test.each([
     complaint: "ERR_REQUIRE_ASYNC_MODULE",
   },
   {
-    name: "a map that exports every file of dist",
+    name: "a require-only metadata export",
     change: {
       manifest: {
         exports: {
-          ".": { types: "./dist/index.d.ts", default: "./dist/index.js" },
-          "./dist/*": "./dist/*",
-          "./package.json": "./package.json",
+          ...passingManifest.exports,
+          "./package.json": { require: "./package.json" },
         },
       },
     },
-    complaint: "dist/index.js",
-  },
-  {
-    name: "a map that leaves out package.json",
-    change: {
-      manifest: { exports: { ".": { types: "./dist/index.d.ts", default: "./dist/index.js" } } },
-    },
-    complaint: "fixture-lib/package.json",
+    complaint: "ERR_PACKAGE_PATH_NOT_EXPORTED",
   },
   {
     name: "a declaration file that imports a module nobody ships",

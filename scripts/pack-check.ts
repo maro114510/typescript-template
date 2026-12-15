@@ -1,7 +1,7 @@
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repositoryRoot = fileURLToPath(new URL("..", import.meta.url));
@@ -12,10 +12,13 @@ const testFile = /\.(test|spec|test-d|spec-d)\./;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-const readManifest = (packageRoot: string): { name: string; minimum: string } => {
-  const manifest: unknown = JSON.parse(readFileSync(join(packageRoot, "package.json"), "utf8"));
-  const name = isRecord(manifest) ? manifest["name"] : undefined;
-  const engines = isRecord(manifest) ? manifest["engines"] : undefined;
+const parseManifest = (json: string): { name: string; minimum: string } => {
+  const manifest: unknown = JSON.parse(json);
+  if (!isRecord(manifest)) {
+    throw new Error("The packed package.json must be an object.");
+  }
+  const name = manifest["name"];
+  const engines = manifest["engines"];
   const range = isRecord(engines) ? engines["node"] : undefined;
   if (typeof name !== "string" || name === "") {
     throw new Error("package.json needs a name.");
@@ -26,6 +29,22 @@ const readManifest = (packageRoot: string): { name: string; minimum: string } =>
     throw new Error(
       `engines.node must be a range such as ">=24.15.0", and it is ${String(range)}.`,
     );
+  }
+
+  const exports = manifest["exports"];
+  if (!isRecord(exports)) {
+    throw new Error("The packed package.json needs an exports object.");
+  }
+  const allowed = [".", "./package.json"];
+  const unexpected = Object.keys(exports).filter((path) => !allowed.includes(path));
+  if (unexpected.length > 0) {
+    throw new Error(
+      `The packed package.json exports unexpected subpaths: ${unexpected.join(", ")}.`,
+    );
+  }
+  const missing = allowed.filter((path) => !Object.hasOwn(exports, path));
+  if (missing.length > 0) {
+    throw new Error(`The packed package.json is missing required exports: ${missing.join(", ")}.`);
   }
   return { name, minimum };
 };
@@ -55,7 +74,7 @@ const allowedFiles = (packageRoot: string): Set<string> => {
   const sources = readdirSync(join(packageRoot, "src"), { recursive: true, encoding: "utf8" });
   for (const source of sources) {
     if (source.endsWith(".ts") && !source.endsWith(".d.ts") && !testFile.test(source)) {
-      const base = source.slice(0, -".ts".length);
+      const base = source.slice(0, -".ts".length).split(sep).join("/");
       allowed.add(`package/dist/${base}.js`);
       allowed.add(`package/dist/${base}.d.ts`);
     }
@@ -84,6 +103,7 @@ const checkTarballFiles = (packageRoot: string, directory: string, tarball: stri
 const writeConsumer = (consumer: string, tarball: string, name: string, minimum: string): void => {
   mkdirSync(consumer);
   const specifier = JSON.stringify(name);
+  const metadata = JSON.stringify(`${name}/package.json`);
   const files: Record<string, string> = {
     // The runtime pin makes pnpm download the minimum into this project, whatever Node.js runs the check.
     "package.json": JSON.stringify({
@@ -96,6 +116,7 @@ const writeConsumer = (consumer: string, tarball: string, name: string, minimum:
     }),
     "import.mjs": [
       `import * as entry from ${specifier};`,
+      `import ${metadata} with { type: "json" };`,
       `console.log("import: " + Object.keys(entry).join(", "));`,
       `const deep = ${JSON.stringify(`${name}/dist/index.js`)};`,
       `const code = await import(deep).then(() => "loaded", (error) => error.code);`,
@@ -106,7 +127,7 @@ const writeConsumer = (consumer: string, tarball: string, name: string, minimum:
     "require.cjs": [
       `const entry = require(${specifier});`,
       `console.log("require: " + Object.keys(entry).join(", "));`,
-      `require(${JSON.stringify(`${name}/package.json`)});`,
+      `require(${metadata});`,
     ].join("\n"),
     // A .mts file is an ES module and a .cts file a CommonJS one under nodenext, so one project holds both kinds of consumer.
     "consumer.mts": `import * as entry from ${specifier};\nexport const keys: string[] = Object.keys(entry);\n`,
@@ -165,12 +186,16 @@ const checkConsumer = (consumer: string, name: string, minimum: string): void =>
 
 const main = (): void => {
   const packageRoot = resolve(process.argv[2] ?? repositoryRoot);
-  const { name, minimum } = readManifest(packageRoot);
   const directory = mkdtempSync(join(tmpdir(), "pack-check-"));
   try {
     const tarball = "package.tgz";
     succeeded("Packing", runShell(`pnpm pack --out "${join(directory, tarball)}"`, packageRoot));
     checkTarballFiles(packageRoot, directory, tarball);
+    const manifest = succeeded(
+      "Reading the packed package.json",
+      runFile("tar", ["-xOzf", tarball, "package/package.json"], directory),
+    );
+    const { name, minimum } = parseManifest(manifest);
     const consumer = join(directory, "consumer");
     writeConsumer(consumer, join(directory, tarball), name, minimum);
     checkConsumer(consumer, name, minimum);
