@@ -22,7 +22,8 @@
     "coverage": "vitest run --coverage",
     "test:types": "vitest run --typecheck.only",
     "typecheck": "tsc -p tsconfig.json",
-    "check": "pnpm run format:check && pnpm run typecheck && pnpm run coverage && pnpm run test:types && pnpm run build",
+    "lint": "oxlint --deny-warnings",
+    "check": "pnpm run format:check && pnpm run typecheck && pnpm run lint && pnpm run coverage && pnpm run test:types && pnpm run build",
     "pr-title": "commitlint"
   },
   "devDependencies": {
@@ -31,6 +32,8 @@
     "@types/node": "24.19.4",
     "@vitest/coverage-v8": "5.1.2",
     "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
+    "oxlint-tsgolint": "7.0.2009",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
   },
