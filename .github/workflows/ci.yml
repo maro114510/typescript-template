@@ -74,6 +74,10 @@ jobs:
       # The version is the newest one that clears minimumReleaseAge, because dlx applies it and an exact version younger than 3 days fails the install. Raise it once a newer one is 3 days old.
       - run: pnpm dlx --package=renovate@45.30.3 renovate-config-validator --no-global --strict renovate.json
 
+  # The dry run of the release package: the procedure the release workflow runs, so a change that breaks packing fails on its pull request.
+  package:
+    uses: $/.github/workflows/package.yml
+
   smoke:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
