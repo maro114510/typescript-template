@@ -287,7 +287,7 @@ test.each([
   {
     name: "an exception without an advisory id",
     exceptions: [{ reason: "no fixed version yet", until: "2999-12-31" }],
-    complaint: "id",
+    complaint: "needs an id",
   },
   {
     name: "exceptions that are not a list",
