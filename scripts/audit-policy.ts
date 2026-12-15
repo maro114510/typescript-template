@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const blockingSeverities = ["high", "critical"];
+const auditSeverities = ["info", "low", "moderate", ...blockingSeverities];
 
 type Advisory = { id: string; severity: string; module: string };
 type Exception = { id: string; until: string };
@@ -44,9 +45,15 @@ const advisoriesOf = (audit: unknown): Advisory[] => {
       }
       return value;
     };
+    const severity = field("severity");
+    if (!auditSeverities.includes(severity)) {
+      throw new Error(
+        `An advisory of the audit data has an unsupported severity: ${JSON.stringify(severity)}.`,
+      );
+    }
     return {
       id: field("github_advisory_id"),
-      severity: field("severity"),
+      severity,
       module: field("module_name"),
     };
   });
@@ -86,7 +93,7 @@ const readAuditData = (file: string | undefined): string => {
     return readFileSync(file, "utf8");
   }
   // pnpm audit exits 1 when it finds advisories, so the exit status says nothing here and the policy reads the JSON. One command string through the shell, because pnpm on Windows can be a .cmd shim, which only a shell starts.
-  const run = spawnSync("pnpm audit --json", {
+  const run = spawnSync("pnpm audit --json --audit-level info", {
     cwd: repositoryRoot,
     encoding: "utf8",
     shell: true,
