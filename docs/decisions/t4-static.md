@@ -178,7 +178,8 @@ The default rules that the table leaves out stay off. A rule joins the table thr
 {
   "entry": ["src/index.ts", "src/main.ts"],
   "project": ["src/**/*.ts"],
-  "exclude": ["unresolved"]
+  "exclude": ["unresolved"],
+  "ignoreDependencies": ["lefthook"]
 }
 ```
 
@@ -186,7 +187,8 @@ The default rules that the table leaves out stay off. A rule joins the table thr
 |---|---|
 | Entry points | `src/index.ts`, the library entry of [R5], and `src/main.ts`, the run entry of [R3]. Knip adds the test files by its Vitest plugin [S6] |
 | Public exports | An export of an entry file is never reported, which is the default, and `includeEntryExports` stays off [S7]. Every other export must have a user, which can be a test |
-| Scope | `project` is `src/**/*.ts`, so the fixtures are never scanned. The configuration has no `ignore` entry and ignores nothing |
+| Scope | `project` is `src/**/*.ts`, so the fixtures are never scanned. The configuration has no `ignore` entry. Its one other exception, `ignoreDependencies` for `lefthook`, is the next row |
+| Hook dependency | `lefthook` is never imported or run by a script, because the pre-commit hook is opt-in and one explicit command installs it [R3]. Knip's Lefthook plugin counts the package as used only when `CI` is set or when an installed hook file runs it, so without the exception `check` fails for a developer who has not opted in. On CI Knip prints a configuration hint that the entry is unneeded, and exits 0 |
 | Issue types | Every type Knip reports by default, except `unresolved`. The compiler is the only reporter of an import that does not resolve [S8] [S9] |
 
 ### Reporters of each defect
@@ -259,6 +261,7 @@ Not verified:
 | Markdown not formatted | Oxfmt gains an option that keeps a table cell edit local, or the records stop using wide tables | `**/*.md` removed from `ignorePatterns`, followed by a one-time reformat |
 | `fixtures/**` ignored by the format and lint configuration | The harness cannot reach a fixture through `-c` in a tool | The fixture directory left out by the script's path arguments instead of by the configuration |
 | Knip with named entries and project | A second entry point or a second package joins the template | The entry added to `entry`, or Knip workspaces by a new record |
+| `lefthook` ignored by Knip | Knip's Lefthook plugin counts the package as used without `CI` set and without an installed hook, or the hook becomes a gate in `check` | `ignoreDependencies` removed from `knip.json` |
 | `unresolved` excluded from Knip | `tsc` stops reporting unresolved imports, or Knip reports one that `tsc` accepts | `unresolved` removed from `exclude` |
 | Entry exports left alone | A second public entry point has an export that nothing should keep | `includeEntryExports` on, with the public exports tagged for Knip [S7] |
 
