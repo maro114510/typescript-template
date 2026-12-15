@@ -214,3 +214,103 @@ test.each(["low", "info"])(
   },
   60_000,
 );
+
+const highAdvisory = join(repositoryRoot, "fixtures/audit-failing/high-advisory.json");
+const moderateAdvisory = join(repositoryRoot, "fixtures/audit-passing/moderate-advisory.json");
+
+// The exceptions are written to a temporary file at test time. The dates are far from today on both sides, so the cases never depend on the day they run.
+function runAuditPolicyWithExceptions(auditFile: string, exceptions: unknown) {
+  const directory = mkdtempSync(join(tmpdir(), "audit-exceptions-"));
+  try {
+    const exceptionsFile = join(directory, "audit-exceptions.json");
+    writeFileSync(exceptionsFile, JSON.stringify(exceptions));
+    return spawnSync(`pnpm run audit-policy "${auditFile}" "${exceptionsFile}"`, {
+      cwd: repositoryRoot,
+      encoding: "utf8",
+      shell: true,
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+const exceptionFor = (id: string, until: string) => ({ id, reason: "no fixed version yet", until });
+
+test("the audit policy exits zero on a high advisory that an exception covers until a future date", () => {
+  const run = runAuditPolicyWithExceptions(highAdvisory, [
+    exceptionFor("GHSA-35jh-r3h4-6jhm", "2999-12-31"),
+  ]);
+
+  expect(run.status).toBe(0);
+}, 60_000);
+
+test("the audit policy exits non-zero on a high advisory whose exception expired", () => {
+  const run = runAuditPolicyWithExceptions(highAdvisory, [
+    exceptionFor("GHSA-35jh-r3h4-6jhm", "2000-01-01"),
+  ]);
+
+  expect(run.status).toBeGreaterThan(0);
+  expect(`${run.stdout}${run.stderr}`).toContain("GHSA-35jh-r3h4-6jhm");
+}, 60_000);
+
+test("the audit policy exits non-zero on a high advisory that an exception for another advisory covers", () => {
+  const run = runAuditPolicyWithExceptions(highAdvisory, [
+    exceptionFor("GHSA-29mw-wpgm-hmr9", "2999-12-31"),
+  ]);
+
+  expect(run.status).toBeGreaterThan(0);
+  expect(`${run.stdout}${run.stderr}`).toContain("GHSA-35jh-r3h4-6jhm");
+}, 60_000);
+
+// The audit data is below the blocking severity, so a non-zero exit comes from the exceptions alone.
+test.each([
+  {
+    name: "an exception without a reason",
+    exceptions: [{ id: "GHSA-35jh-r3h4-6jhm", until: "2999-12-31" }],
+    complaint: "reason",
+  },
+  {
+    name: "an exception with an empty reason",
+    exceptions: [{ id: "GHSA-35jh-r3h4-6jhm", reason: "", until: "2999-12-31" }],
+    complaint: "reason",
+  },
+  {
+    name: "an exception with an unreadable date",
+    exceptions: [exceptionFor("GHSA-35jh-r3h4-6jhm", "next month")],
+    complaint: "until",
+  },
+  {
+    name: "an exception with a date that does not exist",
+    exceptions: [exceptionFor("GHSA-35jh-r3h4-6jhm", "2999-02-30")],
+    complaint: "until",
+  },
+  {
+    name: "an exception without an advisory id",
+    exceptions: [{ reason: "no fixed version yet", until: "2999-12-31" }],
+    complaint: "id",
+  },
+  {
+    name: "exceptions that are not a list",
+    exceptions: { id: "GHSA-35jh-r3h4-6jhm" },
+    complaint: "list",
+  },
+])(
+  "the audit policy exits non-zero on $name",
+  ({ exceptions, complaint }) => {
+    const run = runAuditPolicyWithExceptions(moderateAdvisory, exceptions);
+
+    expect(run.status).toBeGreaterThan(0);
+    expect(`${run.stdout}${run.stderr}`).toContain(complaint);
+  },
+  60_000,
+);
+
+test("the audit policy exits zero on a high advisory whose exception ends today", () => {
+  // The date of the day the case runs, in UTC, which is the zone that the policy reads a date in.
+  const today = new Date().toISOString().slice(0, 10);
+  const run = runAuditPolicyWithExceptions(highAdvisory, [
+    exceptionFor("GHSA-35jh-r3h4-6jhm", today),
+  ]);
+
+  expect(run.status).toBe(0);
+}, 60_000);
