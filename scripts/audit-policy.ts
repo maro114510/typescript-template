@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 const blockingSeverities = ["high", "critical"];
 
-type Advisory = { id: string; severity: string };
+type Advisory = { id: string; severity: string; module: string };
 type Exception = { id: string; until: string };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -35,10 +35,21 @@ const advisoriesOf = (audit: unknown): Advisory[] => {
     const error = isRecord(audit) ? JSON.stringify(audit["error"]) : undefined;
     throw new Error(`The audit data has no advisories, so the audit did not run. ${error ?? ""}`);
   }
-  return Object.values(advisories).map((advisory) => ({
-    id: isRecord(advisory) ? String(advisory["github_advisory_id"]) : "",
-    severity: isRecord(advisory) ? String(advisory["severity"]) : "",
-  }));
+  return Object.values(advisories).map((advisory) => {
+    const field = (name: string): string => {
+      const value = isRecord(advisory) ? advisory[name] : undefined;
+      // Data that cannot be read is no reason to pass: a changed format could otherwise hide a high advisory.
+      if (typeof value !== "string" || value === "") {
+        throw new Error(`An advisory of the audit data has no readable ${name}.`);
+      }
+      return value;
+    };
+    return {
+      id: field("github_advisory_id"),
+      severity: field("severity"),
+      module: field("module_name"),
+    };
+  });
 };
 
 // Every problem is collected, so one run lists everything a person has to fix.
@@ -101,13 +112,13 @@ const main = (): number => {
   const excepted = new Set(
     exceptions.filter((exception) => exception.until >= today).map((exception) => exception.id),
   );
-  const blocking = advisories.filter(
-    (advisory) => blockingSeverities.includes(advisory.severity) && !excepted.has(advisory.id),
-  );
-  for (const advisory of blocking) {
-    console.log(advisory.id);
+  const isBlocking = (advisory: Advisory): boolean =>
+    blockingSeverities.includes(advisory.severity) && !excepted.has(advisory.id);
+  for (const advisory of advisories) {
+    const label = isBlocking(advisory) ? "blocking" : "not blocking";
+    console.log(`${label}: ${advisory.id} ${advisory.severity} ${advisory.module}`);
   }
-  return problems.length > 0 || blocking.length > 0 ? 1 : 0;
+  return problems.length > 0 || advisories.some(isBlocking) ? 1 : 0;
 };
 
 try {
