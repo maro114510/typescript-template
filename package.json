@@ -21,7 +21,8 @@
     "test": "vitest run",
     "coverage": "vitest run --coverage",
     "test:types": "vitest run --typecheck.only",
-    "check": "pnpm run format:check && pnpm run coverage && pnpm run test:types && pnpm run build",
+    "typecheck": "tsc -p tsconfig.json",
+    "check": "pnpm run format:check && pnpm run typecheck && pnpm run coverage && pnpm run test:types && pnpm run build",
     "pr-title": "commitlint"
   },
   "devDependencies": {
