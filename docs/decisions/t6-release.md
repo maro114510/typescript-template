@@ -48,7 +48,7 @@ No spike code is committed, as the Issue allows. The Spike scripts section lists
 
 ## Comparison
 
-The criteria come from the Issue and from earlier records: a release PR whose merge makes the release, a version that Conventional Commits decide [R4], a release created as a draft, CI on the release PR, no long-lived personal token, one owner per concern, a configuration that a gate or a script can validate [R3], and no more installed code than the duty needs.
+The criteria come from the Issue and from earlier records: a release PR whose merge makes the release, a version that Conventional Commits decide [R4], a release created as a draft, CI on the release PR, no long-lived personal token, one owner per concern, and a configuration that a gate or a script can validate [R3].
 
 ### Release PR tool
 
@@ -59,7 +59,6 @@ The criteria come from the Issue and from earlier records: a release PR whose me
 | Creates the release as a draft | `draft` and `force-tag-creation`, observed to send the tag and then a draft release [S9] | Not found in its documentation | `draftRelease` of its GitHub plugin [S13] | The release it keeps is a draft [S14] | By hand |
 | Edits `package.json` and the changelog in the PR | Yes, three files, observed on this repository | Yes | Through plugins | No | By hand |
 | Config that a script can validate | A JSON schema in the package, which rejects an unknown key, observed | Not checked | Not checked | Not checked | Not applicable |
-| Installed code | An action pinned by commit, and nothing in the lockfile | A development dependency and an action | A development dependency and plugins | An action | None |
 
 Findings that drive the decision:
 
@@ -84,7 +83,7 @@ Findings that drive the decision:
 Findings that drive the decision:
 
 - The Issue states that a release PR opened with the default token gets no CI. The current documentation says more: the run exists and waits for a person to approve it, and only for `opened`, `synchronize`, and `reopened`. Either way a person must act on each push to the release PR, and the App token removes that step.
-- release-please creates the PR through the API, so the App token also removes the dependency on the repository setting that lets Actions create pull requests, which reads off here [S19].
+- release-please creates the PR through the API, so the App token also removes the dependency on the repository setting that lets Actions create pull requests, which reads off here [S19] [S9].
 - A personal token fails the Issue. The App key is long lived too, but it is not tied to a person, it is limited to the one repository and the permissions of the installation, and the tokens it mints die in an hour.
 - The write token is minted in the job that needs it. No job grants write to `GITHUB_TOKEN`, so the rule of [R2] that workflows hold `contents: read` stays whole.
 
@@ -170,7 +169,6 @@ flowchart TD
 | Tag and name | `v<version>`, with no component in the tag, so the first tag is `v0.1.0` |
 | PR title | The default `chore(main): release <version>`, which the PR title check accepts, observed |
 | Files the PR changes | `package.json`, `CHANGELOG.md`, and `.release-please-manifest.json`. The lockfile does not change, because it holds no version of the root package. `check` passes with the PR applied, observed |
-| Merge method | The release PR is squash merged like every other PR, as the repository settings allow only that |
 
 ### Token
 
@@ -184,7 +182,6 @@ flowchart TD
 |---|---|
 | App | Owned by the repository owner and installed on this repository only |
 | Credentials | The client ID in the variable `RELEASE_APP_CLIENT_ID` and the private key in the secret `RELEASE_APP_PRIVATE_KEY`, which are the inputs of the action [S5] [S6] |
-| Where it runs | Only on `push` to the default branch, so no pull request run reaches the secret |
 | Personal token | None, now or as a fallback |
 | The repository setting for pull requests by Actions | Stays off, because the App creates the PR |
 
@@ -199,12 +196,9 @@ flowchart TD
 
 | Item | Decision |
 |---|---|
-| Names | The tarball keeps the name of `pnpm pack`, `<name>-<version>.tgz`, and the checksum file is `<name>-<version>.tgz.sha256` in the `shasum -a 256` format |
 | One build | Only the package job builds. The publish job never rebuilds, so a changed byte cannot come from it |
 | Same bytes | A tarball built twice from the same sources, in two directories and with other file times, has the same checksum, observed. The checksum of the dry run of a release PR therefore equals the one the release builds, when the tree is the same |
 | Consumer check | `gh release verify <tag>` and `gh release verify-asset <tag> <file>` against the published release [S17] |
-| A failed attach | The draft and its tag stay. release-please swaps its pending label for the tagged label when it creates the draft, so it does not report the release again. The workflow therefore also starts by hand with a tag input, and its package and publish jobs finish an existing draft. The upload uses `--clobber`, which a draft allows, so a rerun is safe |
-| A draft left over | Never published by hand. The workflow run is the only publisher |
 
 ### Switch
 
@@ -223,7 +217,6 @@ This record takes none of these. The Issues that follow list them in their pull 
 - Create the App with the three permissions and install it on this repository only.
 - Store the client ID as the variable `RELEASE_APP_CLIENT_ID` and the private key as the secret `RELEASE_APP_PRIVATE_KEY`.
 - Enable release immutability in the repository settings, and do it before the first release, because it applies to future releases only [S2]. It reads disabled today.
-- Set the default squash commit title to the pull request title. It reads `COMMIT_OR_PR_TITLE` today, which uses the commit title when a pull request has a single commit [S15]. The title check reads the pull request title and never a commit message [R4], so a single commit with a non-conforming message and a conforming title would reach main as a commit that release-please ignores, and no release would follow.
 - Set `RELEASE_ENABLED` to `true`, last.
 
 Why this one:
@@ -235,8 +228,10 @@ Why this one:
 
 Consequences:
 
-- The release PR workflow Issue writes the first job, its gate, and its token [I3]. The package Issue writes the package and publish jobs and the by-hand start [I4].
+- The release PR workflow Issue writes the first job, its gate, and its token [I3]. The package Issue writes the package and publish jobs [I4].
 - A repository generated from the template carries the template's `package.json` version, `.release-please-manifest.json`, and `CHANGELOG.md`. A manifest entry other than 0.0.0 with no tag makes release-please count every commit, and bump from that version [S9]. The onboarding Issue must reset the version and the manifest to 0.0.0 and remove the changelog [I6].
+- A failed attach leaves the draft and its tag, and release-please does not report that release again, because it swaps its pending label for the tagged label when it creates the draft [S9]. The package Issue must give the workflow a way to finish an existing draft [I4].
+- The title check reads the pull request title and never a commit message [R4], while the squash default reads `COMMIT_OR_PR_TITLE` and uses the commit title when a pull request has a single commit [S15]. A single commit with a non-conforming message and a conforming title would reach main as a commit that release-please ignores, so the owner should set the default squash title to the pull request title.
 - The workflows keep passing the workflow security gate only when the version of each action is pinned by commit and no expression of a user-controlled value reaches a `run` step [R3].
 - An upgrade of release-please changes what a commit type releases, so it goes through a reviewed change, and the dist check of the Checks section is rerun for the new version of the action.
 
@@ -271,14 +266,9 @@ Not verified:
 | release-please | The end to end release of [I5] cannot publish an immutable draft that has its tag, or the project is no longer maintained | semantic-release with `draftRelease` and its own PR step, or a short workflow of our own over `gh` |
 | release-please | The project wants a contributor to declare the bump in a file, or becomes a monorepo | Changesets, with a check that every PR carries a changeset |
 | `force-tag-creation` | GitHub or release-please documents a draft whose tag is created at publishing without breaking the previous release lookup | The key removed |
-| Action pin v5.0.3 | A later release fails the dist check, or changes what a commit type releases | A reviewed pin of another version |
 | `bump-minor-pre-major` and 0.1.0 | The template or a generated repository declares 1.0.0 | A `Release-As: 1.0.0` commit, and the key removed after it |
 | GitHub App token | The owner cannot install an App, or the documentation says that a pull request of `GITHUB_TOKEN` runs `pull_request` CI without approval and the template needs no other event from the token | `GITHUB_TOKEN` with the repository setting for pull requests turned on |
-| GitHub App token | The private key leaks, or an installation token is found to outlive its job | Rotate the key, and shorten the permissions |
 | Draft, attach, publish | GitHub lets assets be added to a published immutable release | Publish first, with the checksum check after |
-| Same bytes of `pnpm pack` | Two builds of the same sources differ, or the package gains a build step with a time or a path in its output | The dry run of a PR stops being compared with the release, and only the checksum of the release build counts |
-| Variable `RELEASE_ENABLED` | A variable is copied into generated repositories, or the template is used only with release on | The default is checked again, or the gate removed |
-| Squash title of the pull request | The owner declines the setting | A commit message check in the opt-in hook and in CI for every commit of a PR |
 
 ## Sources
 
@@ -304,7 +294,7 @@ All sources were accessed on 2026-12-15.
 | S6 | https://github.com/actions/create-github-app-token/blob/v3.4.0/README.md and https://github.com/actions/create-github-app-token/releases/tag/v3.4.0 | 2026-12-15 | The 1 hour expiry, the revoke in the post step, the `permission-` inputs, and the immutable release |
 | S7 | https://github.com/googleapis/release-please-action/blob/v5.0.3/README.md and https://github.com/googleapis/release-please-action/blob/v5.0.3/action.yml | 2026-12-15 | The inputs, the permissions, the note on tokens, and the runtime |
 | S8 | https://github.com/googleapis/release-please-action/releases and https://github.com/googleapis/release-please-action/issues/1237 | 2026-12-15 | The releases v5.0.0 to v5.0.3, and the dist of v5.0.2 that its sources do not build |
-| S9 | https://github.com/googleapis/release-please/blob/v17.12.0/docs/manifest-releaser.md, https://github.com/googleapis/release-please/blob/v17.12.0/docs/cli.md, https://github.com/googleapis/release-please/blob/v17.12.0/src/manifest.ts, https://github.com/googleapis/release-please/blob/v17.12.0/src/strategies/base.ts, https://github.com/googleapis/release-please/blob/v17.12.0/src/github-api.ts, https://github.com/googleapis/release-please/blob/v17.12.0/src/versioning-strategies/default.ts, and https://github.com/googleapis/release-please/blob/v17.12.0/src/util/filter-commits.ts | 2026-12-15 | `draft` and `force-tag-creation`, the manifest entry 0.0.0 as no release, the initial version of 1.0.0, the tag created before the release, the swap of the labels, the `Release-As` footer, and the hidden commit types |
+| S9 | https://github.com/googleapis/release-please/blob/v17.12.0/docs/manifest-releaser.md, https://github.com/googleapis/release-please/blob/v17.12.0/docs/cli.md, https://github.com/googleapis/release-please/blob/v17.12.0/src/manifest.ts, https://github.com/googleapis/release-please/blob/v17.12.0/src/strategies/base.ts, https://github.com/googleapis/release-please/blob/v17.12.0/src/github-api.ts, https://github.com/googleapis/release-please/blob/v17.12.0/src/versioning-strategies/default.ts, https://github.com/googleapis/release-please/blob/v17.12.0/src/github.ts, and https://github.com/googleapis/release-please/blob/v17.12.0/src/util/filter-commits.ts | 2026-12-15 | `draft` and `force-tag-creation`, the manifest entry 0.0.0 as no release, the initial version of 1.0.0, the tag created before the release, the swap of the labels, the `Release-As` footer, and the hidden commit types |
 | S10 | https://github.com/googleapis/release-please/issues/2872 | 2026-12-15 | A published release by default blocks the assets of immutable releases |
 | S11 | https://github.com/googleapis/release-please/issues/1650 | 2026-12-15 | A draft makes the next run miss the previous release |
 | S12 | https://changesets.dev/guide/technical-decisions, https://github.com/changesets/action/blob/v2.1.2/README.md, and https://changesets.dev/guide/automating | 2026-12-15 | Intent files instead of commits, the version PR, and the git tags only mode |
@@ -320,7 +310,7 @@ Versions named in this record. The npm packages were each checked with `pnpm vie
 
 ## Spike scripts
 
-Each script is a file in one temporary directory outside the repository, run with `bash <name>.sh`, and each sources `lib.sh` from the same directory. `REPO` is the path of the repository checkout, which a script reads through `git archive` and never writes. `gh` must be logged in, and it is used for reads only.
+Each script is a file in one temporary directory outside the repository, run with `bash <name>.sh`, and each sources `lib.sh` from the same directory. The whole set runs with `for s in rp-config rp-draft rp-pr tarball github-read action-dist; do bash $s.sh; done`. `REPO` is the path of the repository checkout, which a script reads through `git archive` and never writes. `gh` must be logged in, and it is used for reads only.
 
 ### lib.sh
 
