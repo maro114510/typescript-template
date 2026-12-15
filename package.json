@@ -26,6 +26,7 @@
     "dead-code": "knip",
     "workflows": "node scripts/workflows.ts",
     "secrets": "node scripts/secrets.ts",
+    "audit-policy": "node scripts/audit-policy.ts",
     "check": "pnpm run format:check && pnpm run typecheck && pnpm run lint && pnpm run dead-code && pnpm run workflows && pnpm run secrets && pnpm run coverage && pnpm run test:types && pnpm run build",
     "pr-title": "commitlint"
   },
