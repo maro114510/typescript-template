@@ -16,7 +16,7 @@ No spike script is committed, as the Issue allows. The claims that no document s
 |---|---|
 | The default category | The `correctness` category that Oxlint turns on by itself [S2]. With the default plugins it enables 111 rules |
 | Wider categories | `correctness`, `suspicious`, and `pedantic` at error, with the `typescript`, `unicorn`, `oxc`, and `vitest` plugins. It enables 282 rules |
-| The default rules by name | Every category off, and each default rule that the compiler does not already reject named in `rules`, with the rules of the Issue added. It enables about 100 rules |
+| The default rules by name | Every category off, and each default rule that the compiler does not already reject named in `rules`, with the 11 rules of the Issue that are not default added. It enables 102 rules, the 91 default rules and those 11 |
 | The rules the Issue names | Every category off, and only the rules for unhandled and misused Promises, unsafe `any`, needless assertions, and exhaustiveness named in `rules`, plus the two that [R1] and [R4] already require [S1] |
 
 ### Format scope
@@ -46,7 +46,7 @@ The criteria come from the Issue and from [R1]: each rule has a purpose, more ru
 
 | Criterion | Default category | Wider categories | Default rules by name | Rules the Issue names |
 |---|---|---|---|---|
-| Rules that need a purpose in the table | 111 | 282 | About 100 | 14 |
+| Rules that need a purpose in the table | 111 | 282 | 102 | 14 |
 | An Oxlint upgrade can enable a rule that no record reviewed | Yes. Oxlint documents type-aware linting as outside its semantic versioning [R1] | Yes | No | No |
 | No defect has a second reporter | No. 20 of the 111 rules report a defect that the compiler already rejects | No | Yes, once those 20 are left off | Yes, once the condition check of one rule is off |
 | Covers the four topics of the Issue | Partly. `no-floating-promises` and `await-thenable` are in, and `no-misused-promises`, the `no-unsafe-*` rules, `no-unnecessary-type-assertion`, and `switch-exhaustiveness-check` are not | Yes | Yes | Yes |
@@ -54,7 +54,7 @@ The criteria come from the Issue and from [R1]: each rule has a purpose, more ru
 Findings that drive the decision:
 
 - The Issue says that more rules are not better, and each rule needs a purpose. The default category holds 111 rules that no record reviewed, and the compiler already rejects the defect of 20 of them: `eslint/constructor-super`, `getter-return`, `no-class-assign`, `no-const-assign`, `no-delete-var`, `no-dupe-class-members`, `no-dupe-keys`, `no-func-assign`, `no-import-assign`, `no-new-native-nonconstructor`, `no-obj-calls`, `no-setter-return`, `no-this-before-super`, `no-unsafe-negation`, `no-with`, `use-isnan`, `valid-typeof`, and `typescript/no-duplicate-enum-values`, `no-unnecessary-parameter-property-assignment`, `prefer-namespace-keyword`. Keeping the default would make the compiler and Oxlint two reporters of those defects.
-- Naming the other 91 default rules and adding the rules of the Issue would give a table of about 100 rows, most of them for defects that the Issue does not name. The 14 rules of the Issue are the smaller table that meets it, and a rule that proves its worth joins by name.
+- Naming the other 91 default rules and adding the 11 rules of the Issue that are not default would give a table of 102 rows, most of them for defects that the Issue does not name. The 14 rules of the Issue are the smaller table that meets it, and a rule that proves its worth joins by name.
 - The compiler rejects a Promise used as a condition as TS2801, and `typescript/no-misused-promises` reports the same code through its option `checksConditionals`. The rule also reports a Promise given to a callback that expects no value, which the compiler accepts. Turning `checksConditionals` off leaves each defect with one reporter.
 - `typescript/no-unnecessary-type-assertion` reports a repeated non-null assertion, so `typescript/no-extra-non-null-assertion` would report the same code twice and is left out.
 - `typescript/no-non-null-assertion` is not enabled. With `noUncheckedIndexedAccess` on [R2], a non-null assertion is the usual way to say that an index is in range, and the Issue asks only for needless assertions.
@@ -229,7 +229,7 @@ Each check ran on 2026-12-15 on a copy of the repository tree, and none of the f
 | `no-unnecessary-type-assertion` on `a!!` | It reports the second assertion, so `no-extra-non-null-assertion` is left out |
 | `eslint/no-unused-vars` with its defaults | It reports an unused local, and skips an unused parameter that comes before a used one and a parameter named with a leading underscore, as [R1] states |
 | `vitest/no-disabled-tests` on other forms | It reports `.skip`, `describe.skip`, and a test with no body. It reports none of `.todo`, `skipIf`, `runIf`, and `ctx.skip()` |
-| Rule counts of the candidates | The default plugins with the default category enable 111 rules. With the four plugins, the three categories `correctness`, `suspicious`, and `pedantic` enable 282, and a set of 102 rules built as the default rules by name passes on the current tree |
+| Rule counts of the candidates | The default plugins with the default category enable 111 rules. With the four plugins, the three categories `correctness`, `suspicious`, and `pedantic` enable 282, and a set of 102 rules built as the default rules by name, close to the candidate, passes on the current tree |
 | The default rules that the compiler rejects | Each of the 20 named in the comparison fails `tsc -p tsconfig.json` on its fixture |
 | `tsconfig.json` against [R2] | The file equals the settings block of [R2] key by key, and `tsconfig.build.json` adds `noEmit`, `declaration`, `rootDir`, and `outDir` |
 | `oxfmt --check` with defaults on the tree | It reports the six decision records, whose tables it pads, and `package.json` |
