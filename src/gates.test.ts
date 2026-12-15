@@ -46,23 +46,23 @@ const cases = [
     args: (fixture: string) => `-c fixtures/lint-failing/config.json ${fixture}`,
     rejection: "no-unsafe-assignment",
   },
-  // Each dead code fixture is a directory of its own with a package.json, because Knip reads the dependencies from the package.json of the directory it runs in, and the root gate scans only src. The fixture takes the root configuration with -c, so the harness exercises the configuration the gate uses.
+  // Each dead code fixture is a directory of its own with a package.json, because Knip reads the dependencies from the package.json of the directory it runs in, and the root gate scans only src. The fixture takes the root configuration with -c, a path relative to the fixture directory because Knip resolves it after --directory, so the harness exercises the configuration the gate uses.
   {
     gate: "dead-code",
     fixture: "fixtures/dead-code-failing/unused-dependency",
-    args: (fixture: string) => `--directory ${fixture} -c ${repositoryRoot}knip.json`,
+    args: (fixture: string) => `--directory ${fixture} -c ../../../knip.json`,
     rejection: "Unused dependencies",
   },
   {
     gate: "dead-code",
     fixture: "fixtures/dead-code-failing/unused-export",
-    args: (fixture: string) => `--directory ${fixture} -c ${repositoryRoot}knip.json`,
+    args: (fixture: string) => `--directory ${fixture} -c ../../../knip.json`,
     rejection: "Unused exports",
   },
   {
     gate: "dead-code",
     fixture: "fixtures/dead-code-failing/unused-file",
-    args: (fixture: string) => `--directory ${fixture} -c ${repositoryRoot}knip.json`,
+    args: (fixture: string) => `--directory ${fixture} -c ../../../knip.json`,
     rejection: "Unused files",
   },
 ];
@@ -82,3 +82,13 @@ test.each(cases)(
   },
   60_000,
 );
+
+test("the dead-code gate exits zero when only an entry file exports a name no file imports", () => {
+  const run = spawnSync(
+    "pnpm run dead-code --directory fixtures/dead-code-passing/public-export -c ../../../knip.json",
+    { cwd: repositoryRoot, encoding: "utf8", shell: true },
+  );
+
+  expect(run.status).toBe(0);
+  expect(`${run.stdout}${run.stderr}`).not.toContain("Unused exports");
+}, 60_000);
