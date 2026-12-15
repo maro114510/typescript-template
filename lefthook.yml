@@ -1,2 +1,4 @@
 pre-commit:
-  commands: {}
+  commands:
+    format:
+      run: pnpm exec oxfmt --check --no-error-on-unmatched-pattern {staged_files}
