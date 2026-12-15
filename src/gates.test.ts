@@ -154,3 +154,20 @@ test("the workflows gate exits zero on a pinned workflow whose job sets least pr
 
   expect(run.status).toBe(0);
 }, 60_000);
+
+// The recorded data is the JSON that pnpm audit --json printed for a package with known advisories, so the policy is proven without the registry.
+function runAuditPolicyOn(auditFile: string) {
+  // One command string through the shell, because pnpm on Windows can be a .cmd shim, which only a shell starts.
+  return spawnSync(`pnpm run audit-policy "${auditFile}"`, {
+    cwd: repositoryRoot,
+    encoding: "utf8",
+    shell: true,
+  });
+}
+
+test("the audit policy exits non-zero and names the advisory on a recorded advisory at high severity", () => {
+  const run = runAuditPolicyOn(join(repositoryRoot, "fixtures/audit-failing/high-advisory.json"));
+
+  expect(run.status).toBeGreaterThan(0);
+  expect(`${run.stdout}${run.stderr}`).toContain("GHSA-35jh-r3h4-6jhm");
+}, 60_000);
