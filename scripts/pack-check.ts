@@ -53,7 +53,7 @@ const succeeded = (what: string, result: SpawnSyncReturns<string>): string => {
 const allowedFiles = (packageRoot: string): Set<string> => {
   const allowed = new Set(["package/package.json", "package/README.md", "package/LICENSE"]);
   const sources = readdirSync(join(packageRoot, "src"), { recursive: true, encoding: "utf8" });
-  for (const source of sources.map((path) => path.replaceAll("\\", "/"))) {
+  for (const source of sources) {
     if (source.endsWith(".ts") && !source.endsWith(".d.ts") && !testFile.test(source)) {
       const base = source.slice(0, -".ts".length);
       allowed.add(`package/dist/${base}.js`);
@@ -64,7 +64,6 @@ const allowedFiles = (packageRoot: string): Set<string> => {
 };
 
 const checkTarballFiles = (packageRoot: string, directory: string, tarball: string): void => {
-  // The tarball is named relative to the directory it sits in, because GNU tar reads a drive letter such as C: as a remote host.
   const listed = succeeded("Listing the tarball", runShell(`tar -tzf "${tarball}"`, directory));
   const held = listed.split(/\r?\n/).filter((path) => path !== "" && !path.endsWith("/"));
   const allowed = allowedFiles(packageRoot);
