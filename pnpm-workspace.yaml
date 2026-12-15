@@ -1,2 +1,6 @@
+# 3 days, in minutes. An urgent security fix is the one exception: add its exact `name@version` to minimumReleaseAgeExclude in the fix's pull request, with a comment naming the advisory.
+minimumReleaseAge: 4320
+
 allowBuilds:
+  # Its script writes a Git hook, and the hook is opt-in.
   lefthook: false
