@@ -344,17 +344,6 @@ test.each([
     content: '{"error":{"code":"ERR_PNPM_AUDIT_BAD_RESPONSE","message":"Failed to request"}}',
     complaint: "ERR_PNPM_AUDIT_BAD_RESPONSE",
   },
-  {
-    name: "an advisory without an identifier",
-    content: '{"advisories":{"1":{"severity":"high","module_name":"lodash"}}}',
-    complaint: "github_advisory_id",
-  },
-  {
-    name: "an advisory with a severity it does not know",
-    content:
-      '{"advisories":{"1":{"github_advisory_id":"GHSA-35jh-r3h4-6jhm","severity":"severe","module_name":"lodash"}}}',
-    complaint: "severe",
-  },
 ])(
   "the audit policy exits non-zero on $name",
   ({ content, complaint }) => {

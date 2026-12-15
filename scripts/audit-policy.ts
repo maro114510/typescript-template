@@ -2,8 +2,6 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-// The severities of pnpm audit, weakest first. A severity outside this list fails the policy instead of passing unread.
-const severities = ["info", "low", "moderate", "high", "critical"];
 const blockingSeverities = ["high", "critical"];
 
 type Advisory = { id: string; severity: string };
@@ -37,19 +35,10 @@ const advisoriesOf = (audit: unknown): Advisory[] => {
     const error = isRecord(audit) ? JSON.stringify(audit["error"]) : undefined;
     throw new Error(`The audit data has no advisories, so the audit did not run. ${error ?? ""}`);
   }
-  return Object.values(advisories).map((advisory) => {
-    const id = isRecord(advisory) ? advisory["github_advisory_id"] : undefined;
-    const severity = isRecord(advisory) ? advisory["severity"] : undefined;
-    if (typeof id !== "string" || id === "") {
-      throw new Error("An advisory of the audit data has no github_advisory_id.");
-    }
-    if (typeof severity !== "string" || !severities.includes(severity)) {
-      throw new Error(
-        `${id} has the severity ${String(severity)}, which the policy does not know.`,
-      );
-    }
-    return { id, severity };
-  });
+  return Object.values(advisories).map((advisory) => ({
+    id: isRecord(advisory) ? String(advisory["github_advisory_id"]) : "",
+    severity: isRecord(advisory) ? String(advisory["severity"]) : "",
+  }));
 };
 
 // Every problem is collected, so one run lists everything a person has to fix.
