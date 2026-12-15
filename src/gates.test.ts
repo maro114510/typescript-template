@@ -65,6 +65,25 @@ const cases = [
     args: (fixture: string) => `--directory ${fixture} -c ../../../knip.json`,
     rejection: "Unused files",
   },
+  // The gate takes a workflow path as an argument, so a fixture workflow outside .github/workflows reaches it without a configuration of its own.
+  {
+    gate: "workflows",
+    fixture: "fixtures/workflows-failing/unpinned-action.yml",
+    args: (fixture: string) => fixture,
+    rejection: "unpinned-uses",
+  },
+  {
+    gate: "workflows",
+    fixture: "fixtures/workflows-failing/write-all-job.yml",
+    args: (fixture: string) => fixture,
+    rejection: "uses write-all permissions",
+  },
+  {
+    gate: "workflows",
+    fixture: "fixtures/workflows-failing/no-permissions.yml",
+    args: (fixture: string) => fixture,
+    rejection: "default permissions used due to no permissions: block",
+  },
 ];
 
 test.each(cases)(
@@ -88,6 +107,16 @@ test("the dead-code gate exits zero when only an entry file exports a name no fi
     "pnpm run dead-code --directory fixtures/dead-code-passing/public-export -c ../../../knip.json",
     { cwd: repositoryRoot, encoding: "utf8", shell: true },
   );
+
+  expect(run.status).toBe(0);
+}, 60_000);
+
+test("the workflows gate exits zero on a pinned workflow whose job sets least privilege permissions", () => {
+  const run = spawnSync("pnpm run workflows fixtures/workflows-passing/least-privilege.yml", {
+    cwd: repositoryRoot,
+    encoding: "utf8",
+    shell: true,
+  });
 
   expect(run.status).toBe(0);
 }, 60_000);
