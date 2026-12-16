@@ -33,7 +33,7 @@ No spike was run for this record, as the Issue allows. The counts of places that
 
 | Candidate | What it is |
 |---|---|
-| One `AGENTS.md` | A single file at the root that every agent reads [S1] |
+| One `AGENTS.md` | A single file at the root that many agents read [S1] |
 | `AGENTS.md` plus a file per tool | `CLAUDE.md`, `GEMINI.md`, and the like, each holding or importing the rules |
 | A file per tool only | The rules written in each tool's own file |
 
@@ -72,14 +72,14 @@ The criteria are the Issue's: a public repository needs the document, and the te
 | Criterion | One `AGENTS.md` | Plus a file per tool | A file per tool only |
 |---|---|---|---|
 | Works with several agents | Yes. Many tools read it [S1] | Yes | Only the tools that have a file |
-| Works with Claude Code | Yes. It reads `AGENTS.md` when no `CLAUDE.md` exists in the working directory or above it [S11] | Yes, but a `CLAUDE.md` that does not import `AGENTS.md` makes Claude read that file only [S11] | Yes |
+| Works with Claude Code | Yes, from v2.1.277. The default loads `AGENTS.md` when the working directory and its parents contain none of `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md` [S11] | Yes, with an import in `CLAUDE.md` or the user setting that loads both files [S11] | Yes |
 | Duplicated instructions | None | Possible, and an import line per tool | One copy per tool |
 | Tools that need a setting to read it | Gemini CLI and Aider need a line in their own configuration [S1] | None | None |
 | Files to keep true | One | Several | Several |
 
 ### Onboarding approach
 
-The count is the places that name the template, its owner, its version, or its release state, taken from the tracked files on the date above, with `docs/decisions` excluded because the records are not part of what a generated repository keeps.
+The table lists the places a generated repository needs to change, including files the follow-up Issues will add. References to the original template in `docs/decisions/` are part of the records' history and keep their original targets.
 
 | Place | Edit |
 |---|---|
@@ -90,7 +90,8 @@ The count is the places that name the template, its owner, its version, or its r
 | `.release-please-manifest.json` | Reset to its initial state |
 | `CHANGELOG.md`, once the template has released | Delete |
 | `.github/CODEOWNERS` [I4] | Replace the owner |
-| The release switch and the settings of [T6] | Not files: the owner sets them |
+| `.github/ISSUE_TEMPLATE/config.yml` [I4] | Replace the security `contact_links` URL with the generated repository's private vulnerability reporting URL [S12] |
+| Repository settings and apps [T5] [T6] [S6] | Apply the owner steps listed in the decision below |
 
 | Criterion | Manual list | Setup script | Scaffolder |
 |---|---|---|---|
@@ -120,7 +121,7 @@ Findings that drive the decision:
 | `CONTRIBUTING.md` | The contributing guide | [I4] |
 | `SECURITY.md` | The security policy with the private reporting path | [I4] |
 | `.github/CODEOWNERS` | One owner, an account that exists | [I4] |
-| `.github/ISSUE_TEMPLATE/bug_report.yml`, `feature_request.yml`, and `config.yml` | Two issue forms, and a chooser that points security reports to private reporting and turns blank Issues off | [I4] |
+| `.github/ISSUE_TEMPLATE/bug_report.yml`, `feature_request.yml`, and `config.yml` | Two issue forms, and a chooser with a `contact_links` entry for private reporting and blank Issues turned off [S12] | [I4] |
 | `.github/PULL_REQUEST_TEMPLATE.md` | The pull request template | [I4] |
 | `docs/onboarding.md` | The onboarding guide | [I3] |
 
@@ -133,21 +134,22 @@ The documents left out are the code of conduct, the support file, the architectu
 - One `AGENTS.md` at the root is the only agent instruction file. The template ships no `CLAUDE.md`, `GEMINI.md`, or other per-tool file, and no tool-specific configuration.
 - It holds rules, not copies of other documents. It points to `docs/decisions` as authoritative and to [T2] for the commands, and it carries the rules that the gates rely on and that no tool setting can enforce.
 - A tool that does not read `AGENTS.md` by default is set up by its user in their own clone, as that tool's documentation describes [S1]. The repository does not carry that setting.
+- Claude Code users who keep local `CLAUDE.md` instructions, including `CLAUDE.local.md`, can use `/config` to set **Project instructions** to `claude-md-and-agents-md` and load both sets of instructions [S11].
 
 ### Onboarding approach
 
 - A manual list in `docs/onboarding.md`, with no script and no scaffolder. The replacements cover about seven files, and the settings are outside any script's reach [S3].
-- The list orders the edits, gives the settings to apply, and ends with one command that searches the tracked files for the template's name and owner. The command is the check that a place was not missed.
-- The settings to apply are those the earlier records name: the rulesets, immutable releases, the release App and its secrets, the release switch last [T6], and private vulnerability reporting [S6]. The onboarding Issue lists each with its record.
-- `SECURITY.md` names private vulnerability reporting as the reporting path and carries no email address, so no personal contact is copied into a generated repository. The owner turns the setting on before the policy is merged, because it is off now.
+- The list orders the edits, gives the settings to apply, and ends with one command that searches tracked files for the template's name and owner. The only permitted matches are license history allowed by the guide and historical references in `docs/decisions/` [I3].
+- Install the Renovate app on the generated repository. Turn off Dependabot security updates and version updates, and leave Dependabot alerts enabled so Renovate can open vulnerability update PRs [T5].
+- Apply the rulesets, enable immutable releases, install the release App and set up its secrets, and turn on the release switch last [T6].
+- Enable private vulnerability reporting on the generated repository [S6]. `SECURITY.md` names it as the reporting path and carries no email address. The template owner enables the setting on the template before the policy merges.
 
 Consequences:
 
 - The README Issue writes `README.md` and `docs/development.md`, and checks every command against the package manifest and every relative link against the files [I2].
 - The AGENTS.md Issue expands the file in the convention above and does not add a second file [I6].
 - The community files Issue adds exactly the files in the table and no other [I4], and its owner line names an account that exists.
-- The onboarding Issue writes `docs/onboarding.md` from the table in Comparison, and proves it in a temporary copy with another name and owner [I3].
-- This record's own name and owner appear in the records of `docs/decisions`. The onboarding allows that, as the Issue says, because the records are the template's history, and the leftover search excludes them.
+- The onboarding Issue writes `docs/onboarding.md` from the table in Comparison and verifies the rename in a temporary GitHub repository with another name and owner [I3]. After enabling private vulnerability reporting, follow the security link from that repository's issue chooser as a contributor without admin or security permissions and verify that it opens that repository's private report form [S6] [S12].
 
 ## Reversal conditions
 
@@ -181,7 +183,8 @@ All sources were accessed on 2026-12-16.
 | S8 | https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/about-issue-and-pull-request-templates | 2026-12-16 | Issue forms, the template chooser, and where Issue and pull request templates live |
 | S9 | https://docs.github.com/en/communities/setting-up-your-project-for-healthy-contributions/adding-a-code-of-conduct-to-your-project | 2026-12-16 | Adopting a code of conduct only when the owner is willing and able to enforce it |
 | S10 | https://docs.github.com/en/communities/setting-up-your-project-for-healthy-contributions/adding-support-resources-to-your-project | 2026-12-16 | A `SUPPORT` file as an optional pointer to support resources |
-| S11 | https://code.claude.com/docs/en/memory | 2026-12-16 | Claude Code reading `AGENTS.md` when no `CLAUDE.md` is in the working directory or above, and reading `CLAUDE.md` only when both exist |
+| S11 | https://code.claude.com/docs/en/memory#agentsmd | 2026-12-16 | Claude Code's minimum version for direct `AGENTS.md` support, the files that take precedence by default, and the Project instructions setting |
+| S12 | https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/configuring-issue-templates-for-your-repository#configuring-the-template-chooser | 2026-12-16 | The issue chooser's `contact_links` URLs and blank issue setting |
 | I1 | https://github.com/maro114510/typescript-template/issues/1 | 2026-12-16 | The Epic: purpose, scope, and no scaffolder or framework support |
 | I2 | https://github.com/maro114510/typescript-template/issues/41 | 2026-12-16 | The README and development guide Issue and its checks |
 | I3 | https://github.com/maro114510/typescript-template/issues/44 | 2026-12-16 | The onboarding Issue and its temporary-copy check |
