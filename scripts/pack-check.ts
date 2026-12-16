@@ -184,12 +184,30 @@ const checkConsumer = (consumer: string, name: string, minimum: string): void =>
   console.log("The types resolve for an ES module consumer and a CommonJS consumer.");
 };
 
+// `--tarball <file>` checks a tarball that is already packed, so that CI checks the very bytes it ships. Without it, the check packs the package itself.
+const parseArguments = (args: string[]): { packageRoot: string; packed: string | undefined } => {
+  const flag = args.indexOf("--tarball");
+  const packed = flag === -1 ? undefined : args[flag + 1];
+  if (flag !== -1 && (packed === undefined || packed.startsWith("--"))) {
+    throw new Error("--tarball needs the path of a tarball.");
+  }
+  const rest = flag === -1 ? args : args.filter((_, index) => index !== flag && index !== flag + 1);
+  return {
+    packageRoot: resolve(rest[0] ?? repositoryRoot),
+    packed: packed === undefined ? undefined : resolve(packed),
+  };
+};
+
 const main = (): void => {
-  const packageRoot = resolve(process.argv[2] ?? repositoryRoot);
+  const { packageRoot, packed } = parseArguments(process.argv.slice(2));
   const directory = mkdtempSync(join(tmpdir(), "pack-check-"));
   try {
-    const tarball = "package.tgz";
-    succeeded("Packing", runShell(`pnpm pack --out "${join(directory, tarball)}"`, packageRoot));
+    let tarball = "package.tgz";
+    if (packed === undefined) {
+      succeeded("Packing", runShell(`pnpm pack --out "${join(directory, tarball)}"`, packageRoot));
+    } else {
+      tarball = packed;
+    }
     checkTarballFiles(packageRoot, directory, tarball);
     const manifest = succeeded(
       "Reading the packed package.json",
@@ -197,7 +215,7 @@ const main = (): void => {
     );
     const { name, minimum } = parseManifest(manifest);
     const consumer = join(directory, "consumer");
-    writeConsumer(consumer, join(directory, tarball), name, minimum);
+    writeConsumer(consumer, resolve(directory, tarball), name, minimum);
     checkConsumer(consumer, name, minimum);
   } finally {
     rmSync(directory, { recursive: true, force: true });

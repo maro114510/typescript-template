@@ -67,6 +67,42 @@ function runPackCheckOn({ manifest = {}, files = {} }: Change) {
   }
 }
 
+const writePackage = (directory: string, files: Record<string, string | null>): void => {
+  const written: Record<string, string> = { "package.json": JSON.stringify(passingManifest) };
+  for (const [path, content] of Object.entries({ ...passingFiles, ...files })) {
+    if (content !== null) {
+      written[path] = content;
+    }
+  }
+  for (const [path, content] of Object.entries(written)) {
+    mkdirSync(dirname(join(directory, path)), { recursive: true });
+    writeFileSync(join(directory, path), content);
+  }
+};
+
+// The tarball is packed from a package that lacks a declaration file. The package is then completed, so that a check which packed again from the tree would pass.
+function runPackCheckOnPackedTarball(lacking: Record<string, string | null>) {
+  const directory = mkdtempSync(join(tmpdir(), "pack-check-"));
+  try {
+    writePackage(directory, lacking);
+    const packed = join(directory, "packed.tgz");
+    const packing = spawnSync(`pnpm pack --out "${packed}"`, {
+      cwd: directory,
+      encoding: "utf8",
+      shell: true,
+    });
+    expect(packing.status).toBe(0);
+    writePackage(directory, {});
+    return spawnSync(`pnpm run pack:check --tarball "${packed}" "${directory}"`, {
+      cwd: repositoryRoot,
+      encoding: "utf8",
+      shell: true,
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
 // The first run downloads Node.js 24.15.0, and every later run installs a tarball.
 const slow = 240_000;
 
@@ -193,6 +229,28 @@ test.each([
 
     expect(run.status).toBeGreaterThan(0);
     expect(`${run.stdout}${run.stderr}`).toContain(complaint);
+  },
+  slow,
+);
+
+test(
+  "the pack check exits zero on a packed tarball that holds exactly its allowed files",
+  () => {
+    const run = runPackCheckOnPackedTarball({});
+
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain("Node.js v24.15.0");
+  },
+  slow,
+);
+
+test(
+  "the pack check exits non-zero on a packed tarball that lacks a declaration file, even when the tree holds it",
+  () => {
+    const run = runPackCheckOnPackedTarball({ "dist/index.d.ts": null });
+
+    expect(run.status).toBeGreaterThan(0);
+    expect(`${run.stdout}${run.stderr}`).toContain("package/dist/index.d.ts");
   },
   slow,
 );
