@@ -44,6 +44,8 @@ jobs:
             echo "pnpm pack must write exactly one tarball, and it wrote: ${tarballs[*]}" >&2
             exit 1
           fi
+          # The contract checks run on this very archive, before its checksum is recorded, so that nothing unchecked reaches the release.
+          (cd "$GITHUB_WORKSPACE" && pnpm run pack:check --tarball "$RUNNER_TEMP/package/${tarballs[0]}")
           sha256sum -- "${tarballs[0]}" > "${tarballs[0]}.sha256"
           cat "${tarballs[0]}.sha256"
           echo "tarball=${tarballs[0]}" >> "$GITHUB_OUTPUT"
