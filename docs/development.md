@@ -14,18 +14,11 @@ Every caller, a developer, CI, the hook, or an agent, runs a script with `pnpm r
 | Fix formatting | `pnpm run format`, then commit the result |
 | Build and run the sample | `pnpm run build`, then `pnpm run start` |
 
-- `check` stops at the first failing gate and runs no later one. Fix that gate, then run `check` again.
-- A gate run alone and the same gate inside `check` read the same configuration, so they agree.
-- No gate in `check` rewrites a tracked file. Only `format` does, and it is never part of `check`.
-- Every script name and guarantee is in the [README](../README.md#commands).
+`check` stops at the first failing gate. Fix that gate, then run `check` again. Every script and its guarantee is in the [README](../README.md#commands).
 
 ## Hooks
 
-The pre-commit hook is opt-in. Installing the dependencies never installs it, because an automatic install would change the Git directory that every worktree shares. Opt in once in your clone, as the [README](../README.md#pre-commit-hook) says:
-
-```bash
-pnpm exec lefthook install
-```
+The pre-commit hook is opt-in, and the [README](../README.md#pre-commit-hook) gives the one command that installs it.
 
 | What the hook does | Detail |
 |---|---|
@@ -90,21 +83,7 @@ Set the default squash commit title to the pull request title in the repository 
 3. Let CI pass on the release pull request, review it, and merge it.
 4. The package job builds and packs once, and the publish job attaches the tarball and its checksum to the draft, downloads them again to compare, and then publishes the release.
 
-How the version moves:
-
-| Commit | Version before 1.0.0 | Version from 1.0.0 |
-|---|---|---|
-| `fix` | Patch | Patch |
-| `feat` | Minor | Minor |
-| Breaking change, by `!` or a `BREAKING CHANGE` footer | Minor | Major |
-
-The first version is 0.1.0. To reach 1.0.0, add a `Release-As: 1.0.0` footer to a commit.
-
 If the publish job fails after the draft exists, re-run the failed jobs of that run. Release-please does not report that release again, and the re-run finishes the existing draft.
-
-### Verify a release
-
-A consumer checks a published release with `gh release verify <tag>` and `gh release verify-asset <tag> <file>`. The tarball installs from the file, and the package stays private, so nothing is published to a registry.
 
 ## Troubleshooting
 
