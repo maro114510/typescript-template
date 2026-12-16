@@ -1,0 +1,57 @@
+name: Package
+
+# The one procedure that builds and packs the tarball. The dry run of a pull request and the release both call it, so the tarball CI tests is built the way the release builds it.
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit to package. Empty means the commit that started the calling workflow.
+        type: string
+        default: ""
+    outputs:
+      tarball:
+        description: The file name of the packed tarball. Its checksum file is the same name with .sha256 added.
+        value: ${{ jobs.package.outputs.tarball }}
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      tarball: ${{ steps.pack.outputs.tarball }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      # Reads the pnpm version from packageManager in package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # Installs the Node.js that devEngines.runtime pins, so no setup-node step.
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
+      # The checksum file is in the format of sha256sum, so that `sha256sum --check` reads it where the tarball is.
+      - id: pack
+        run: |
+          set -euo pipefail
+          pnpm pack --pack-destination "$RUNNER_TEMP/package"
+          cd "$RUNNER_TEMP/package"
+          tarballs=(*.tgz)
+          if [ "${#tarballs[@]}" -ne 1 ] || [ ! -f "${tarballs[0]}" ]; then
+            echo "pnpm pack must write exactly one tarball, and it wrote: ${tarballs[*]}" >&2
+            exit 1
+          fi
+          # The contract checks run on this very archive, before its checksum is recorded, so that nothing unchecked reaches the release.
+          (cd "$GITHUB_WORKSPACE" && pnpm run pack:check --tarball "$RUNNER_TEMP/package/${tarballs[0]}")
+          sha256sum -- "${tarballs[0]}" > "${tarballs[0]}.sha256"
+          cat "${tarballs[0]}.sha256"
+          echo "tarball=${tarballs[0]}" >> "$GITHUB_OUTPUT"
+      # The release publishes the artifact of this run, never a rebuild.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: ${{ runner.temp }}/package
+          if-no-files-found: error
