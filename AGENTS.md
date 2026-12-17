@@ -24,7 +24,6 @@ Change only what the task requires. Leave adjacent code, comments, and formattin
 ## Dependencies
 
 - Add a dependency only when the task needs it, and say in the pull request what it is for and why no existing dependency or Node.js built-in does it.
-- Pin an exact version with `pnpm add --save-exact`, and never write a dependency into `package.json` by hand.
 - Record the reason in the same pull request for each of these.
   - An install script: `true` or `false` for the package under `allowBuilds` in `pnpm-workspace.yaml`.
   - A version younger than the release age: its exact `name@version` in `minimumReleaseAgeExclude`, with a comment naming the advisory.
@@ -34,8 +33,7 @@ Change only what the task requires. Leave adjacent code, comments, and formattin
 
 - Never put a secret in code, a fixture, a test, a log, a pull request, or a commit message. This covers tokens, keys, passwords, and real credentials.
 - Build a dummy secret from pieces, as `scripts/dummy-secret.ts` does, so no tracked file holds a literal that a scanner flags.
-- Never print an environment variable or a secret in a script or a workflow step.
-- Never add an ignore or an allowed string to the secret scan to make it pass. If a real secret was committed, report it, because it must be rotated and removing it from the tree is not enough.
+- Never add an ignore or an allowed string to the secret scan to make it pass.
 
 ## Workflows
 
