@@ -1,0 +1,28 @@
+name: Bug report
+description: Something does not work as the documentation or a record says
+title: "bug: "
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The commands to run, starting from a fresh clone.
+      placeholder: |
+        1. pnpm install --frozen-lockfile
+        2. pnpm run check
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: The operating system, and the output of `pnpm --version` and `pnpm exec node --version`.
+    validations:
+      required: true
