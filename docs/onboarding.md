@@ -6,7 +6,7 @@ The approach is a manual list, with no setup script. The reason and the conditio
 
 ## 1. Create the repository
 
-1. On the GitHub page of the template, choose **Use this template** and create your repository. Keep the default of copying the default branch only.
+1. On the GitHub page of the template, choose **Use this template** and create your repository.
 2. Clone it, enter the directory, and work on a branch.
 3. Install the dependencies from the lockfile:
 
@@ -64,8 +64,6 @@ The two places that may still name the template are intended:
 | `docs/decisions` | The records keep the history of how the template was built, and their links keep their original targets. |
 | The template author's line in `LICENSE` | The MIT License requires it, as step 2 says. |
 
-If your account is the template's owner, the owner matches are your own. Judge them by hand and read the template's name matches as leftovers.
-
 ## 5. Run every gate and open the first pull request
 
 ```bash
@@ -86,7 +84,6 @@ A setting is not a file, so no edit above reaches it. Apply each one in your rep
 | Secret scanning and push protection | On, where the plan offers them | An extra layer over the `secrets` gate. No check depends on it. |
 | Merge methods | Allow squash merging only | The history stays one commit per pull request, which the release tool reads. |
 | Default squash commit message | Title set to the pull request title | The title check reads the pull request title and never a commit message, so a squash must use it. |
-| Actions creating pull requests | Leave off | The release App creates the release pull request, and the setting stays off. |
 | Ruleset for the default branch | See the next table | No file can protect a branch. |
 | Immutable releases | On, before the first release | It applies to later releases only, and the release pipeline depends on it. |
 | Release App, its variable and secret, and `RELEASE_ENABLED` | Set up as [the release section of the development guide](development.md#turn-the-pipeline-on) says, with `RELEASE_ENABLED` last | Without them no release job runs. A template never copies a variable or a secret. |

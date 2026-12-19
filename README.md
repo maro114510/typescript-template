@@ -41,7 +41,9 @@ You need Git and pnpm. Install the pnpm version in the `packageManager` field of
 5. Create a branch, make a change, push it, and open a pull request. Give the pull request a title in the [Conventional Commits](https://www.conventionalcommits.org/) form, such as `docs: describe the project`, because a CI job rejects any other title.
 6. Wait for the CI checks on the pull request. Every job passing is the first green CI. The jobs are listed in [the development guide](docs/development.md#ci-jobs).
 
-Then make the repository your own: [the onboarding guide](docs/onboarding.md) lists the names to replace and the settings to apply, because a template copies files and never settings or secrets. The first release stays off until you turn it on, as [the release section of the development guide](docs/development.md#releases) says.
+Make the repository your own by following [the onboarding guide](docs/onboarding.md).
+
+The first release is off until you apply the settings that [the release section of the development guide](docs/development.md#releases) lists, because a template copies files and never settings or secrets.
 
 ## Commands
 
