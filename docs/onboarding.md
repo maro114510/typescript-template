@@ -24,7 +24,11 @@ Each row is one edit. Every value below is yours: pick it, then use it in every 
 | `README.md` | Replace the heading with your package name, and rewrite the description, purpose, and non-goals to describe your project. Keep the sections you still need, such as the commands. Add a badge only with the URL of your own repository. The template ships none. |
 | `LICENSE` | Add a line `Copyright (c) <year> <your name>` above the existing line, and keep the existing line and the license text. The MIT License requires its copyright notice to stay in every copy and substantial portion, so this is the only place where the template's author may remain. |
 | `.github/CODEOWNERS` | Replace the owner with your account or team. The owner needs write access to the repository, and GitHub skips a line that names anyone else, so a copied owner protects nothing. |
-| `.github/ISSUE_TEMPLATE/config.yml` | Replace the security `url` with `https://github.com/<your-account>/<your-repository>/security/advisories/new`, which is the private vulnerability report form of your repository. |
+
+### Set the security contact
+
+- **Public repository.** Replace the security `url` in `.github/ISSUE_TEMPLATE/config.yml` with `https://github.com/<your-account>/<your-repository>/security/advisories/new`. Keep the GitHub reporting instructions in `SECURITY.md` and enable private vulnerability reporting in step 6.
+- **Private repository.** Choose a channel your maintainers monitor and contributors can use privately, such as an HTTPS form whose submissions go only to maintainers. In `SECURITY.md`, replace the GitHub reporting steps and the paragraph below them with instructions for that channel. Set the security `url` in `.github/ISSUE_TEMPLATE/config.yml` to the channel's HTTPS URL. If you use a security email address, list it in `SECURITY.md` and link the chooser to `https://github.com/<your-account>/<your-repository>/security/policy`.
 
 ## 3. Reset the version and the changelog
 
@@ -40,10 +44,11 @@ Check the state:
 
 ```bash
 pnpm pkg get version
-git ls-files .release-please-manifest.json CHANGELOG.md
+git ls-files .release-please-manifest.json
+test ! -e CHANGELOG.md
 ```
 
-The first command prints `0.0.0`. The second lists only `.release-please-manifest.json`. Read that file to see `0.0.0`.
+The first command prints `0.0.0`. The second lists `.release-please-manifest.json`. Read that file to see `0.0.0`. The last command exits 0 when `CHANGELOG.md` is absent from the working tree, even before you stage the deletion.
 
 ## 4. Search for leftovers
 
@@ -78,7 +83,7 @@ A setting is not a file, so no edit above reaches it. Apply each one in your rep
 
 | Setting | Value | Why |
 |---|---|---|
-| Private vulnerability reporting | On | `SECURITY.md` and the issue chooser send a reporter to the private report form, which exists only when this is on. |
+| [Private vulnerability reporting](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository) | On for public repositories only | It opens the private report form linked from the issue chooser. Private repositories use the channel from step 2. |
 | Renovate | Install the [Renovate app](https://github.com/apps/renovate) on this repository only | Renovate opens the dependency updates, and the template ships its configuration in `renovate.json`. |
 | Dependabot | Turn off security updates and version updates, and leave alerts on | Renovate owns updates, and it reads the alerts to open vulnerability update pull requests. |
 | Secret scanning and push protection | On, where the plan offers them | An extra layer over the `secrets` gate. No check depends on it. |
@@ -87,6 +92,8 @@ A setting is not a file, so no edit above reaches it. Apply each one in your rep
 | Ruleset for the default branch | See the next table | No file can protect a branch. |
 | Immutable releases | On, before the first release | It applies to later releases only, and the release pipeline depends on it. |
 | Release App, its variable and secret, and `RELEASE_ENABLED` | Set up as [the release section of the development guide](development.md#turn-the-pipeline-on) says, with `RELEASE_ENABLED` last | Without them no release job runs. A template never copies a variable or a secret. |
+
+After applying the settings, open the issue chooser as a contributor without admin or security permissions and follow the security link. For a public repository, verify it opens your repository's private report form. For a private repository, verify you can reach the channel described in `SECURITY.md`.
 
 The ruleset for the default branch holds these rules, with no bypass for anyone:
 
