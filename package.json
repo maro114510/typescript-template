@@ -22,6 +22,7 @@
     "coverage": "vitest run --coverage",
     "test:types": "vitest run --typecheck.only",
     "typecheck": "tsc -p tsconfig.json",
+    "strip-types": "node scripts/strip-types.ts",
     "lint": "oxlint --deny-warnings",
     "dead-code": "knip",
     "workflows": "node scripts/workflows.ts",
