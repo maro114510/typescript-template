@@ -34,6 +34,19 @@ const cases = [
     args: (fixture: string) => `-p ${fixture}/tsconfig.json`,
     rejection: "TS2322",
   },
+  // One fixture has an import and one has none, because node --check accepts a decorator in a TypeScript file with an import and rejects it in one without.
+  {
+    gate: "strip-types",
+    fixture: "fixtures/strip-types-failing/with-import.ts",
+    args: (fixture: string) => fixture,
+    rejection: "SyntaxError: Invalid or unexpected token",
+  },
+  {
+    gate: "strip-types",
+    fixture: "fixtures/strip-types-failing/without-import.ts",
+    args: (fixture: string) => fixture,
+    rejection: "SyntaxError: Invalid or unexpected token",
+  },
   {
     gate: "format:check",
     fixture: "fixtures/format-failing",

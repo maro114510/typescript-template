@@ -22,13 +22,14 @@
     "coverage": "vitest run --coverage",
     "test:types": "vitest run --typecheck.only",
     "typecheck": "tsc -p tsconfig.json",
+    "strip-types": "node scripts/strip-types.ts",
     "lint": "oxlint --deny-warnings",
     "dead-code": "knip",
     "workflows": "node scripts/workflows.ts",
     "secrets": "node scripts/secrets.ts",
     "audit-policy": "node scripts/audit-policy.ts",
     "pack:check": "node scripts/pack-check.ts",
-    "check": "pnpm run format:check && pnpm run typecheck && pnpm run lint && pnpm run dead-code && pnpm run workflows && pnpm run secrets && pnpm run coverage && pnpm run test:types && pnpm run build && pnpm run pack:check",
+    "check": "pnpm run format:check && pnpm run typecheck && pnpm run strip-types && pnpm run lint && pnpm run dead-code && pnpm run workflows && pnpm run secrets && pnpm run coverage && pnpm run test:types && pnpm run build && pnpm run pack:check",
     "pr-title": "commitlint"
   },
   "devDependencies": {
