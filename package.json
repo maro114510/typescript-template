@@ -29,7 +29,7 @@
     "secrets": "node scripts/secrets.ts",
     "audit-policy": "node scripts/audit-policy.ts",
     "pack:check": "node scripts/pack-check.ts",
-    "check": "pnpm run format:check && pnpm run typecheck && pnpm run lint && pnpm run dead-code && pnpm run workflows && pnpm run secrets && pnpm run coverage && pnpm run test:types && pnpm run build && pnpm run pack:check",
+    "check": "pnpm run format:check && pnpm run typecheck && pnpm run strip-types && pnpm run lint && pnpm run dead-code && pnpm run workflows && pnpm run secrets && pnpm run coverage && pnpm run test:types && pnpm run build && pnpm run pack:check",
     "pr-title": "commitlint"
   },
   "devDependencies": {
