@@ -56,9 +56,20 @@ Then go on with item 2 of the list above, and skip the clone in item 3.
 |---|---|
 | `package.json` | Set `name` to your package name, in lower case, such as `your-project` or `@your-account/your-project`. Set `version` to `0.0.0`. Keep `private`, which stops an accidental publish to the npm registry |
 | `README.md` | Replace the whole file with a description of your project. Nothing else links to it |
-| `LICENSE` | Add a line `Copyright (c) <year> <your name>` above the existing one. Keep the existing line, because the MIT License requires it |
+| `LICENSE` | Decide the license of your project first, as [below](#choose-the-license) |
 | `.github/CODEOWNERS` | Replace the owner with your account or team, which needs write access to the repository |
 | `.github/ISSUE_TEMPLATE/config.yml` | In a public repository, put your account and repository in the security `url`. In a private one, set it to a private channel that your maintainers read, and replace the reporting steps in `SECURITY.md` with that channel |
+
+### Choose the license
+
+The template is under the MIT License, which lets anyone who receives the code use, change, and sell it. Do not pass that on by accident, above all in private or client work.
+
+| Your project | Edit in `LICENSE` |
+|---|---|
+| Under the MIT License | Add a line `Copyright (c) <year> <your name>` above the existing one |
+| Under other terms, or not open to anyone | Put your terms at the top. Below them, add a line such as `Parts of this project come from a template under this license:`, then keep the whole existing text |
+
+Keep the existing copyright line and the MIT text in both cases, because the MIT License requires it for the parts that come from the template.
 
 ## 4. Fit the files to your kind of project
 
