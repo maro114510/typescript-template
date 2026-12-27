@@ -24,6 +24,8 @@ jobs:
       # Installs the Node.js that devEngines.runtime pins, so no setup-node step.
       - run: pnpm install --frozen-lockfile
       - run: pnpm run check
+      # Coverage excludes src/main.ts, so only this step runs it. It starts the build that check leaves in dist.
+      - run: pnpm run start
 
   check-min-node:
     runs-on: ubuntu-latest
@@ -77,23 +79,3 @@ jobs:
   # The dry run of the release package: the procedure the release workflow runs, so a change that breaks packing fails on its pull request.
   package:
     uses: $/.github/workflows/package.yml
-
-  smoke:
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    concurrency:
-      group: ci-smoke-${{ matrix.os }}-${{ github.ref }}
-      cancel-in-progress: true
-    strategy:
-      matrix:
-        os: [windows-latest]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # Reads the pnpm version from packageManager in package.json.
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      # Installs the Node.js that devEngines.runtime pins, so no setup-node step.
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm run build
-      - run: pnpm run start
