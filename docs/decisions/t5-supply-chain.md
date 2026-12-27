@@ -99,7 +99,7 @@ Findings that drive the decision:
 
 - The template needs no install script. `lefthook` is the only dependency of the lockfile that has one, and it writes a Git hook, which [R3] makes opt-in. The spike shows the three states: an unnamed package fails the install, `false` skips the script and writes no hook, and `true` runs it and writes one.
 - `strictDepBuilds` is on by default, so no setting beyond the list is needed [S12]. A `false` entry beats `dangerouslyAllowAllBuilds` [S12].
-- CI installs pass on Linux, macOS, and Windows with only `lefthook: false`, on the latest run of the CI workflow on the default branch.
+- CI installs pass on Linux and Windows with only `lefthook: false`, on the latest run of the CI workflow on the default branch.
 
 ### Minimum release age
 
@@ -329,7 +329,7 @@ Each check ran on 2026-12-15 through the script named in the first column. The s
 | `workflows.sh` | zizmor and actionlint pass the real workflows. zizmor rejects an unpinned action, `write-all` at job level, a job with no permissions, and an injection, and passes the type error. actionlint rejects the injection and the type error, and passes the other three. A workflow-level `write-all` with one job passes the default persona and fails the pedantic one |
 | `renovate.sh` | The validator exits 0 on the configuration and fails on a misspelled option. The lookup on the tracked files detects `packageManager`, `devEngines.runtime`, and a pinned Action with its digest, reads no fixture manifest, leaves `engines.node` alone, keeps `@types/node` in the 24 line, and offers no update younger than 3 days. Without the two guard rules it reads the fixture and offers `@types/node` 25 or later |
 | Repository settings | Read-only calls returned: public, a user-owned repository, Dependabot security updates enabled, secret scanning and push protection disabled, Dependabot alerts enabled, private vulnerability reporting disabled, no ruleset, and the default branch not protected |
-| CI | The latest run of the CI workflow on the default branch succeeded in `check`, `check-min-node`, and the macOS and Windows smoke jobs |
+| CI | The latest run of the CI workflow on the default branch succeeded in `check`, `check-min-node`, and the Windows smoke job |
 
 Not verified:
 

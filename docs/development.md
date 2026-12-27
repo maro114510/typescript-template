@@ -37,7 +37,7 @@ CI runs on every pull request and on every push to `main`. The jobs of the `CI` 
 | `check-min-node` | Runs `pnpm run check` on the Node.js minimum that consumers get, 24.15.0, so code that calls a newer API fails here |
 | `renovate-config` | Validates `renovate.json` in strict mode |
 | `package` | Builds and packs the tarball the way a release does, and runs `pack:check` on it |
-| `smoke` | Builds and starts the sample on macOS and on Windows |
+| `smoke` | Builds and starts the sample on Windows |
 
 Two more workflows run outside `CI`:
 

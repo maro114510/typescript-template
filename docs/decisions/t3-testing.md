@@ -80,7 +80,7 @@ The criteria come from the Issue: a threshold with a reason for each metric, eve
 
 | Criterion | Excluded as a thin entry point | Measured through a test |
 |---|---|---|
-| What runs it | The smoke job, which runs `pnpm run start` on macOS and Windows | A test that imports the file, so the print happens while the module loads |
+| What runs it | The smoke job, which runs `pnpm run start` on Windows | A test that imports the file, so the print happens while the module loads |
 | What a test would assert | Nothing beyond what the library tests already assert | The printed text, captured by a spy on `console.log` |
 | Risk | Logic added to the file later escapes the threshold, unless the file stays thin by rule | The test depends on module load order and on a global spy |
 
@@ -119,7 +119,7 @@ Rules for the thresholds:
 | Measured files | Every `.ts` file under `src`, named by `coverage.include`, so a file that no test imports is counted at zero [S2] |
 | Test files | Not source. Vitest leaves files that match its unit test pattern out of coverage by itself [S3]. That pattern does not match type-level test files, so the list below names them |
 | Generated output | `dist` and `coverage` sit outside `src` [T5], so the include pattern never reaches them. A generator that writes into `src` adds its output to the list below in the Issue that adds it |
-| Thin entry points | Excluded. A file is a thin entry point only when it calls the library with fixed input and prints the result, and declares no function and holds no branch. Today that is `src/main.ts` [T5] alone. The smoke job runs it on macOS and Windows |
+| Thin entry points | Excluded. A file is a thin entry point only when it calls the library with fixed input and prints the result, and declares no function and holds no branch. Today that is `src/main.ts` [T5] alone. The smoke job runs it on Windows |
 | Ignore hints | Not allowed. No `v8 ignore` or `istanbul ignore` comment appears in the source [S2] |
 
 The complete list of paths excluded from coverage:
