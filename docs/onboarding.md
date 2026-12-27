@@ -6,7 +6,7 @@ Read this page [on GitHub](https://github.com/maro114510/typescript-template/blo
 
 ## 1. Create the repository
 
-1. On the GitHub page of the template, choose **Use this template** and create your repository.
+1. On the GitHub page of the template, choose **Use this template** and create your repository. It uses SHA-1, the default of GitHub. For a SHA-256 repository, [copy the files instead](#create-a-sha-256-repository).
 2. Note the commit it came from right away, because this command prints the newest commit of the template. No later fix reaches your repository, and with this commit you can compare. To hear about fixes, choose **Watch** on the template.
 
    ```bash
@@ -19,6 +19,26 @@ Read this page [on GitHub](https://github.com/maro114510/typescript-template/blo
    ```bash
    pnpm install --frozen-lockfile
    ```
+
+### Create a SHA-256 repository
+
+**Use this template** always creates a SHA-1 repository, and [the format cannot change later](https://docs.github.com/en/repositories/creating-and-managing-repositories/about-repositories#about-sha-256-repositories). GitHub offers SHA-256 as a public preview. Every gate passes in both formats, but no release has been tried from a SHA-256 repository.
+
+Create an empty repository, copy the files of the template into a new directory, and push them. Replace `<owner>` and `your-project`:
+
+```bash
+gh repo create <owner>/your-project --public --hash-algorithm sha256
+mkdir your-project
+curl -L https://github.com/maro114510/typescript-template/archive/refs/heads/main.tar.gz | tar -xz --strip-components 1 -C your-project
+cd your-project
+git init --object-format=sha256 --initial-branch=main
+git add --all
+git commit -m "chore: start from the template"
+git remote add origin https://github.com/<owner>/your-project.git
+git push -u origin main
+```
+
+Then go on with item 2 of the list above, and skip the clone in item 3.
 
 ## 2. Delete what only the template needs
 
