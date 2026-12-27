@@ -6,13 +6,26 @@ Rules for AI agents working in this repository.
 
 Run `pnpm run check` and see it exit 0 before you say any work is done, fixed, or passing.
 
-## Follow `docs/decisions/`
-
-The records in [`docs/decisions/`](docs/decisions/) are authoritative for tool and rule choices. The commands and what each guarantees are in [`t2-layout.md`](docs/decisions/t2-layout.md).
+The [README](README.md#commands) lists the commands and what each guarantees.
 
 ## Keep changes minimal
 
 Change only what the task requires. Leave adjacent code, comments, and formatting as they are, and report an unrelated problem instead of fixing it.
+
+## Tools and code
+
+- Keep one tool per duty. Never add a second tool for a duty, or a rule that reports a defect another gate already reports.
+- Keep importing `src/index.ts` free of side effects.
+- Keep `src/main.ts` to calling the library with fixed input and printing the result. Coverage excludes it, so a function or a branch goes in a measured file.
+- Keep this file the only agent instruction file. Never add a `CLAUDE.md` or another file for one tool.
+
+The [development guide](docs/development.md#changing-scripts-and-versions) has the rules for changing a script or a version.
+
+## Tests
+
+- Test the normal, boundary, and error cases of every exported function or behavior.
+- Never use `.todo`, `skipIf`, `runIf`, a skip inside a test, or a retry. No gate rejects them.
+- Fix a test that fails only sometimes by controlling the time, randomness, or order it depends on, or delete it with the reason in the commit.
 
 ## Generated files
 
@@ -40,6 +53,7 @@ Change only what the task requires. Leave adjacent code, comments, and formattin
 - Never weaken the permissions of a workflow. Keep `contents: read` at the top, and give a job more only when it needs it, naming the one permission and not `write-all`.
 - Pin every action to a full commit SHA with its version in a comment, and set `persist-credentials: false` on checkout.
 - Never put untrusted input such as a pull request title into a `run` step through `${{ }}`. Pass it through `env`.
+- Never release with a personal access token. The release jobs use the token of the GitHub App.
 - Never skip or disable the `workflows` gate to make a change pass.
 
 ## Never

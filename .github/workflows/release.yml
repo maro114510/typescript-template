@@ -10,7 +10,7 @@ permissions:
 jobs:
   release-pr:
     name: Release PR
-    # The switch of docs/decisions/t6-release.md. The variable is absent in a generated repository, so every job repeats this condition and a job added later cannot run by itself.
+    # The release switch. The variable is absent in a generated repository, so every job repeats this condition and a job added later cannot run by itself.
     if: vars.RELEASE_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15

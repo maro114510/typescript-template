@@ -4,7 +4,7 @@ A general-purpose TypeScript project template. A repository generated from it pa
 
 ## Purpose and non-goals
 
-Every new TypeScript project otherwise re-selects and rebuilds its formatter, linter, type check, tests, dependency updates, CI, and security setup. This template ships one choice for each, with the reason recorded, so that a new repository starts with the gates already running.
+Every new TypeScript project otherwise re-selects and rebuilds its formatter, linter, type check, tests, dependency updates, CI, and security setup. This template ships one choice for each, so that a new repository starts with the gates already running.
 
 | It gives you | What that means |
 |---|---|
@@ -49,7 +49,7 @@ The first release is off until you apply the settings that [the release section 
 
 Run every script with `pnpm run <name>`, and never with `npm run` or `node --run`, because only pnpm runs a script on the pinned Node.js.
 
-"Modifies files" means the script rewrites a file under version control. The full contract, including what each script writes outside version control, is in [the layout record](docs/decisions/t2-layout.md).
+"Modifies files" means the script rewrites a file under version control.
 
 | Script | What it guarantees | Modifies files | In `check` |
 |---|---|---|---|
@@ -90,20 +90,18 @@ pnpm exec lefthook install
 
 ## Design choices
 
-Each choice has a record in `docs/decisions/` that lists the candidates, the comparison, the decision, and the conditions that would reverse it.
-
-| Choice | In short | Record |
-|---|---|---|
-| Runtime and package manager | Node.js and pnpm, pinned to exact versions in `package.json`. Consumers need Node.js 24.15.0 or later | [Runtime](docs/decisions/t1-runtime.md) |
-| Language | TypeScript 7 in strict mode, ES modules only, and only syntax that Node.js type stripping can erase | [TypeScript baseline](docs/decisions/t1-typescript.md) |
-| Quality tools | One tool per duty: Oxfmt, Oxlint with type-aware rules, `tsc`, Vitest, Knip, and Lefthook | [Toolchain](docs/decisions/t1-toolchain.md) |
-| Package | One public entry, a `dist` allowlist, and a private package whose tarball is checked by installing it | [Package contract](docs/decisions/t1-package.md) |
-| Layout and scripts | One package at the root, one name per duty, and one `check` that every caller runs | [Layout and script contract](docs/decisions/t2-layout.md) |
-| Tests | Normal, boundary, and error cases, with 100 percent coverage on every metric and no exclusion beyond a closed list | [Test rules](docs/decisions/t3-testing.md) |
-| Static analysis | A closed list of lint rules, each with its purpose, and no second reporter for any defect | [Static analysis rules](docs/decisions/t4-static.md) |
-| Supply chain | Renovate for updates, a deny-by-default install script list, a 3 day minimum release age, an audit with expiring exceptions, secretlint, and zizmor | [Supply chain](docs/decisions/t5-supply-chain.md) |
-| Release | release-please opens a release pull request, and a tarball is verified, attached to a draft, then published as an immutable release | [Release](docs/decisions/t6-release.md) |
-| Documents | Which documents ship, one `AGENTS.md` for AI agents, and a manual onboarding list instead of a setup script | [Documents and onboarding](docs/decisions/t7-docs.md) |
+| Choice | In short |
+|---|---|
+| Runtime and package manager | Node.js and pnpm, pinned to exact versions in `package.json`. Consumers need Node.js 24.15.0 or later |
+| Language | TypeScript 7 in strict mode, ES modules only, and only syntax that Node.js type stripping can erase |
+| Quality tools | One tool per duty: Oxfmt, Oxlint with type-aware rules, `tsc`, Vitest, Knip, and Lefthook |
+| Package | One public entry, a `dist` allowlist, and a private package whose tarball is checked by installing it |
+| Layout and scripts | One package at the root, one name per duty, and one `check` that every caller runs |
+| Tests | Normal, boundary, and error cases, with 100 percent coverage on every metric and no exclusion beyond a closed list |
+| Static analysis | A closed list of lint rules, and no second reporter for any defect |
+| Supply chain | Renovate for updates, a deny-by-default install script list, a 3 day minimum release age, an audit with expiring exceptions, secretlint, and zizmor |
+| Release | release-please opens a release pull request, and a tarball is verified, attached to a draft, then published as an immutable release |
+| Documents | One `AGENTS.md` for AI agents, and a manual onboarding list instead of a setup script |
 
 For day-to-day work, read [the development guide](docs/development.md).
 

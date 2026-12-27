@@ -2,7 +2,7 @@
 
 How to make a repository created from this template its own. A template copies files and nothing else: no history, no settings, no variables, no secrets. So a new repository still carries the template's name, owner, contacts, version, and release state, and none of its settings. This guide replaces the first and lists the second. Do the steps in order, once, right after you create the repository.
 
-The approach is a manual list, with no setup script. The reason and the condition that would change it are in [the documents record](decisions/t7-docs.md).
+The approach is a manual list, with no setup script.
 
 ## 1. Create the repository
 
@@ -60,22 +60,17 @@ The first command prints `0.0.0`. The second lists `.release-please-manifest.jso
 
 ## 4. Search for leftovers
 
-Run this in the repository root. It lists every tracked line that names the template, its owner, or its license holder, except the records in `docs/decisions` and the `LICENSE` file:
+Run this in the repository root. It lists every tracked line that names the template, its owner, or its license holder, except the `LICENSE` file:
 
 ```bash
-git grep -n -i -E "typescript-templat[e]|maro11451[0]|Atsuki Nohir[a]" -- . ":(exclude)docs/decisions" ":(exclude)LICENSE"
+git grep -n -i -E "typescript-templat[e]|maro11451[0]|Atsuki Nohir[a]" -- . ":(exclude)LICENSE"
 ```
 
 Brackets in the pattern keep this guide from matching its own command. Run it in a POSIX shell or in PowerShell.
 
 The command prints nothing when the replacements are complete. Fix each line it prints, then run it again.
 
-The two places that may still name the template are intended:
-
-| Place | Why it stays |
-|---|---|
-| `docs/decisions` | The records keep the history of how the template was built, and their links keep their original targets. |
-| The template author's line in `LICENSE` | The MIT License requires it, as step 2 says. |
+The template author's line in `LICENSE` stays, because the MIT License requires it, as step 2 says.
 
 ## 5. Run every gate and open the first pull request
 

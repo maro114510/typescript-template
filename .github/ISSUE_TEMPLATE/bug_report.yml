@@ -1,5 +1,5 @@
 name: Bug report
-description: Something does not work as the documentation or a record says
+description: Something does not work as the documentation says
 title: "bug: "
 body:
   - type: textarea

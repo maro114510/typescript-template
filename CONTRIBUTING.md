@@ -27,4 +27,4 @@ CI runs the same gates on your pull request. If a gate fails, the [troubleshooti
 
 ## Rules
 
-[`AGENTS.md`](AGENTS.md) lists the rules a review checks, and the decision records in [`docs/decisions`](docs/decisions/) explain the tool choices behind them.
+[`AGENTS.md`](AGENTS.md) lists the rules a review checks.
