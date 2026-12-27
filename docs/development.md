@@ -12,7 +12,6 @@ Run `pnpm run check` before you push. It runs these gates in this order, changes
 |---|---|
 | `format:check` | Exits non-zero when any file differs from the formatter's output, and lists it |
 | `typecheck` | Exits non-zero on any type error, including a wrong expectation in a type test, without emitting files |
-| `strip-types` | Exits non-zero when Node.js cannot run a TypeScript file under `src` after stripping its types, such as one that holds a decorator, and names the file |
 | `lint` | Runs the type-aware linter, and exits non-zero on any error and on any warning. Never applies a fix |
 | `dead-code` | Exits non-zero on an unused file, export, or dependency |
 | `workflows` | Exits non-zero on a GitHub Actions workflow, or an action under `.github/actions`, that has an insecure pattern zizmor knows. A workflow that passes can still be broken |
