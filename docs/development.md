@@ -66,6 +66,8 @@ Two more workflows run outside `CI`:
 | `PR title` | A pull request is opened, edited, pushed to, or reopened | Rejects a title that does not follow Conventional Commits |
 | `Audit` | Every day on a schedule, never on a pull request | Runs `pnpm run audit-policy`, which fails on a `high` or `critical` advisory |
 
+`Audit` reads npm dependencies only, so check the [Node.js security announcements](https://nodejs.org/en/blog/vulnerability) for a release that fixes the development Node.js.
+
 Name the pull request title in the Conventional Commits form, for example `feat: add the parser`. The release tool reads that type to pick the next version.
 
 ## Releases
