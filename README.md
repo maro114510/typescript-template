@@ -57,6 +57,7 @@ Run every script with `pnpm run <name>`, and never with `npm run` or `node --run
 | `format` | Rewrites every file in the formatter's scope to the formatter's output | Yes | No |
 | `format:check` | Exits non-zero when any file differs from the formatter's output, and lists it | No | Yes |
 | `typecheck` | Exits non-zero on any type error, without emitting files | No | Yes |
+| `strip-types` | Exits non-zero when Node.js cannot run a TypeScript file under `src` after stripping its types, such as one that holds a decorator, and names the file | No | Yes |
 | `lint` | Runs the type-aware linter, and exits non-zero on any error and on any warning. Never applies a fix | No | Yes |
 | `dead-code` | Exits non-zero on an unused file, export, or dependency | No | Yes |
 | `workflows` | Exits non-zero on a GitHub Actions workflow that breaks the security rules | No | Yes |
@@ -74,7 +75,7 @@ Run every script with `pnpm run <name>`, and never with `npm run` or `node --run
 
 ```mermaid
 flowchart LR
-  A[format:check] --> B[typecheck] --> C[lint] --> D[dead-code] --> E[workflows] --> F[secrets] --> G[coverage] --> H[test:types] --> I[build] --> J[pack:check]
+  A[format:check] --> B[typecheck] --> C[strip-types] --> D[lint] --> E[dead-code] --> F[workflows] --> G[secrets] --> H[coverage] --> I[test:types] --> J[build] --> K[pack:check]
 ```
 
 ## Pre-commit hook

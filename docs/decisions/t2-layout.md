@@ -1,6 +1,6 @@
 # T2: Project layout and script contract
 
-Status: decided on 2026-12-11.
+Status: decided on 2026-12-11. The mechanism of `strip-types` was corrected on 2026-12-25.
 
 Local runs, CI, the pre-commit hook, and AI agents all call the same script names. This record fixes the layout of the single package, the names of its scripts, and what each script guarantees, before any script is written. It decides names and guarantees, not tool options: each gate's Issue writes the command, inside the guarantee this record sets.
 
@@ -91,6 +91,7 @@ Findings that drive the decision:
 - `vitest` without `run` enters watch mode in an interactive terminal and falls back to a single run only on CI or without a TTY [S6]. A test script without `run` would hang an agent's terminal and pass on CI.
 - Oxfmt writes files in place by default, and `--check` reports without writing [S7]. Oxlint applies fixes only with `--fix`, and exits non-zero on a warning only with `--deny-warnings` [S8]. Each guarantee below therefore depends on a flag that the gate's Issue must pass.
 - `lefthook install` writes the configured hooks into Git's hooks [S9]. The pre-commit Issue forbids any script in the package manifest that writes into `.git/hooks` [I4]. The spike of [T3] has a `hooks:install` script, so this record removes it from the script set.
+- `node --check` on a TypeScript file is no decorator gate, although [T3] names it. In this repository, whose package type is `module`, it exits 0 on Node.js 26.14.0 and 24.15.0 for a file that has an `import` and a decorator, and for one that has an `import` and a plain syntax error. `stripTypeScriptTypes` alone accepts a decorator on both versions too. `node --check` on its output, read as an ES module, rejects a decorator with and without an `import` and accepts a valid file on both versions. This was observed on 2026-12-25.
 
 ## Decision
 
@@ -120,7 +121,7 @@ Every caller, a developer, CI, the hook, or an agent, runs a script with `pnpm r
 | `format` | Rewrites every file in the formatter's scope to the formatter's output | Yes | Nothing else | No |
 | `format:check` | Exits non-zero when any file in the formatter's scope differs from the formatter's output, and lists it | No | Nothing | Yes |
 | `typecheck` | Runs `tsc` with `tsconfig.json`, which sets `noEmit` [T2]. Exits non-zero on any type error | No | Nothing | Yes |
-| `strip-types` | Runs `node --check` on every TypeScript file under `src`, the decorator gate of [T3]. Exits non-zero when Node.js type stripping rejects a file | No | Nothing | Yes |
+| `strip-types` | Strips the types of every TypeScript file under `src` with `stripTypeScriptTypes` of `node:module`, then runs `node --check` on the output as an ES module, the decorator gate of [T3]. Exits non-zero when either step rejects a file, and names the file | No | Nothing | Yes |
 | `lint` | Runs the linter of [T3] with its type-aware rules. Exits non-zero on any error and on any warning. Never applies a fix | No | Nothing | Yes |
 | `dead-code` | Exits non-zero on an unused file, export, or dependency. The entries of [T4] and the run entry count as used | No | Nothing | Yes |
 | `workflows` | Lints the GitHub Actions workflows with the tool of the supply chain record [I5]. Exits non-zero on a workflow that breaks its rules | No | Nothing | Yes |
