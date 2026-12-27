@@ -12,7 +12,26 @@ const testFile = /\.(test|spec|test-d|spec-d)\./;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-const parseManifest = (json: string): { name: string; minimum: string } => {
+type Manifest = {
+  name: string;
+  minimum: string;
+  // The range of @types/node the package declares for its consumers.
+  nodeTypes: string | undefined;
+};
+
+// A devDependencies entry never reaches a consumer, so it declares nothing here.
+const declaredNodeTypes = (manifest: Record<string, unknown>): string | undefined => {
+  for (const field of ["dependencies", "peerDependencies"]) {
+    const declared = manifest[field];
+    const range = isRecord(declared) ? declared["@types/node"] : undefined;
+    if (typeof range === "string") {
+      return range;
+    }
+  }
+  return undefined;
+};
+
+const parseManifest = (json: string): Manifest => {
   const manifest: unknown = JSON.parse(json);
   if (!isRecord(manifest)) {
     throw new Error("The packed package.json must be an object.");
@@ -46,7 +65,7 @@ const parseManifest = (json: string): { name: string; minimum: string } => {
   if (missing.length > 0) {
     throw new Error(`The packed package.json is missing required exports: ${missing.join(", ")}.`);
   }
-  return { name, minimum };
+  return { name, minimum, nodeTypes: declaredNodeTypes(manifest) };
 };
 
 // One command string through the shell, because pnpm on Windows can be a .cmd shim, which only a shell starts.
@@ -100,7 +119,11 @@ const checkTarballFiles = (packageRoot: string, directory: string, tarball: stri
   console.log(`The tarball holds exactly the ${held.length} files the contract allows.`);
 };
 
-const writeConsumer = (consumer: string, tarball: string, name: string, minimum: string): void => {
+const writeConsumer = (
+  consumer: string,
+  tarball: string,
+  { name, minimum, nodeTypes }: Manifest,
+): void => {
   mkdirSync(consumer);
   const specifier = JSON.stringify(name);
   const metadata = JSON.stringify(`${name}/package.json`);
@@ -111,7 +134,11 @@ const writeConsumer = (consumer: string, tarball: string, name: string, minimum:
       version: "0.0.0",
       private: true,
       type: "module",
-      dependencies: { [name]: `file:${tarball}` },
+      dependencies: {
+        [name]: `file:${tarball}`,
+        // pnpm keeps a dependency of the package out of the consumer's own node_modules, where the compiler looks for the types.
+        ...(nodeTypes === undefined ? {} : { "@types/node": nodeTypes }),
+      },
       devEngines: { runtime: { name: "node", version: minimum, onFail: "download" } },
     }),
     "import.mjs": [
@@ -136,7 +163,7 @@ const writeConsumer = (consumer: string, tarball: string, name: string, minimum:
       compilerOptions: {
         module: "nodenext",
         target: "es2025",
-        types: [],
+        types: nodeTypes === undefined ? [] : ["node"],
         strict: true,
         noEmit: true,
         skipLibCheck: false,
@@ -213,10 +240,10 @@ const main = (): void => {
       "Reading the packed package.json",
       runFile("tar", ["-xOzf", tarball, "package/package.json"], directory),
     );
-    const { name, minimum } = parseManifest(manifest);
+    const parsed = parseManifest(manifest);
     const consumer = join(directory, "consumer");
-    writeConsumer(consumer, resolve(directory, tarball), name, minimum);
-    checkConsumer(consumer, name, minimum);
+    writeConsumer(consumer, resolve(directory, tarball), parsed);
+    checkConsumer(consumer, parsed.name, parsed.minimum);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

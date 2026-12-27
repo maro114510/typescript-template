@@ -233,6 +233,43 @@ test.each([
   slow,
 );
 
+// The build leaves no reference to the types in the declaration, so a consumer sees Buffer only when it loads @types/node.
+const exposingBuffer = {
+  "dist/index.js": 'export const greeting = Buffer.from("Hello");\n',
+  "dist/index.d.ts": "export declare const greeting: Buffer;\n",
+};
+
+test.each(["dependencies", "peerDependencies"])(
+  "the pack check exits zero on a library that exposes Buffer and declares @types/node in %s",
+  (field) => {
+    const run = runPackCheckOn({
+      manifest: { [field]: { "@types/node": "^24.0.0" } },
+      files: exposingBuffer,
+    });
+
+    expect(`${run.stdout}${run.stderr}`).not.toContain("TS2591");
+    expect(run.status).toBe(0);
+  },
+  slow,
+);
+
+test.each([
+  { name: "declares no @types/node", manifest: {} },
+  {
+    name: "declares @types/node only in devDependencies",
+    manifest: { devDependencies: { "@types/node": "^24.0.0" } },
+  },
+])(
+  "the pack check exits non-zero on a library that exposes Buffer and $name",
+  ({ manifest }) => {
+    const run = runPackCheckOn({ manifest, files: exposingBuffer });
+
+    expect(run.status).toBeGreaterThan(0);
+    expect(`${run.stdout}${run.stderr}`).toContain("TS2591");
+  },
+  slow,
+);
+
 test(
   "the pack check exits zero on a packed tarball that holds exactly its allowed files",
   () => {
