@@ -1,109 +1,102 @@
 # Onboarding
 
-How to make a repository created from this template its own. A template copies files and nothing else: no history, no settings, no variables, no secrets. So a new repository still carries the template's name, owner, contacts, version, and release state, and none of its settings. This guide replaces the first and lists the second. Do the steps in order, once, right after you create the repository.
+How to make a repository created from this template its own. Do the steps in order, once, right after you create the repository.
 
-The approach is a manual list, with no setup script.
+Read this page [on GitHub](https://github.com/maro114510/typescript-template/blob/main/docs/onboarding.md), because step 5 deletes the copy in your repository.
 
 ## 1. Create the repository
 
 1. On the GitHub page of the template, choose **Use this template** and create your repository.
-2. Clone it, enter the directory, and work on a branch.
-3. Install the dependencies from the lockfile:
+2. Note the commit it came from right away, because this command prints the newest commit of the template. No later fix reaches your repository, and with this commit you can compare. To hear about fixes, choose **Watch** on the template.
+
+   ```bash
+   git ls-remote https://github.com/maro114510/typescript-template HEAD
+   ```
+
+3. Clone your repository, enter the directory, and work on a branch.
+4. Install the dependencies. You need Git and the pnpm version in the `packageManager` field of `package.json`. pnpm downloads the pinned Node.js itself.
 
    ```bash
    pnpm install --frozen-lockfile
    ```
 
-## 2. Replace the names
+## 2. Delete what only the template needs
 
-Each row is one edit. Every value below is yours: pick it, then use it in every row that names it.
+1. Delete the tests of the template's own gates, their input, and the workflow of the template's review bot:
+
+   ```bash
+   git rm -r fixtures scripts/dummy-secret.ts .github/workflows/pullfrog.yml src/gates.test.ts src/line-endings.test.ts src/node-policy.test.ts src/pack-check.test.ts src/pre-commit-hook.test.ts
+   ```
+
+2. In `knip.json`, remove `, "!fixtures/**"`.
+
+## 3. Replace the names
 
 | File | Edit |
 |---|---|
-| `package.json` | Set `name` to your package name, in lower case, such as `your-project`, or with a scope such as `@your-account/your-project`. The package stays `private`. |
-| `README.md` | Replace the heading with your package name, and rewrite the description, purpose, and non-goals to describe your project. Keep the sections you still need, such as the commands. Add a badge only with the URL of your own repository. The template ships none. |
-| `LICENSE` | Add a line `Copyright (c) <year> <your name>` above the existing line, and keep the existing line and the license text. The MIT License requires its copyright notice to stay in every copy and substantial portion, so this is the only place where the template's author may remain. |
-| `.github/CODEOWNERS` | Replace the owner with your account or team. The owner needs write access to the repository, and GitHub skips a line that names anyone else, so a copied owner protects nothing. |
+| `package.json` | Set `name` to your package name, in lower case, such as `your-project` or `@your-account/your-project`. Set `version` to `0.0.0`. Keep `private`, which stops an accidental publish to the npm registry |
+| `README.md` | Replace the whole file with a description of your project. Nothing else links to it |
+| `LICENSE` | Add a line `Copyright (c) <year> <your name>` above the existing one. Keep the existing line, because the MIT License requires it |
+| `.github/CODEOWNERS` | Replace the owner with your account or team, which needs write access to the repository |
+| `.github/ISSUE_TEMPLATE/config.yml` | In a public repository, put your account and repository in the security `url`. In a private one, set it to a private channel that your maintainers read, and replace the reporting steps in `SECURITY.md` with that channel |
 
-### Set the security contact
+## 4. Fit the files to your kind of project
 
-- **Public repository.** Replace the security `url` in `.github/ISSUE_TEMPLATE/config.yml` with `https://github.com/<your-account>/<your-repository>/security/advisories/new`. Keep the GitHub reporting instructions in `SECURITY.md` and enable private vulnerability reporting in step 6.
-- **Private repository.** Choose a channel your maintainers monitor and contributors can use privately, such as an HTTPS form whose submissions go only to maintainers. In `SECURITY.md`, replace the GitHub reporting steps and the paragraph below them with instructions for that channel. Set the security `url` in `.github/ISSUE_TEMPLATE/config.yml` to the channel's HTTPS URL. If you use a security email address, list it in `SECURITY.md` and link the chooser to `https://github.com/<your-account>/<your-repository>/security/policy`.
+Only `src/index.ts`, `src/index.test.ts`, `src/index.test-d.ts`, and `src/main.ts` are the sample to replace with your code. You can replace them now or later, because the sample passes every gate.
 
-### Delete the Pullfrog workflow
+Edit each part as the column of your kind says. When you will never publish the project as a package, the last column wins over the others.
 
-The template's maintainer uses `.github/workflows/pullfrog.yml` to run Pullfrog for reviews and conflict resolution on the template itself. Your repository does not need it, and the workflow asks for provider API keys and an `id-token: write` permission, so delete it:
+| Part | Library | CLI | Server | Never published |
+|---|---|---|---|---|
+| `bin` in `package.json` | Delete | Keep. The command takes the package name without its scope | Delete, because `pack:check` runs each command in `bin` and fails when it does not end within 10 seconds | Delete |
+| `start` in the `scripts` of `package.json` | Delete | Keep | Keep. It starts the server after `pnpm run build` | As your kind says |
+| `src/main.ts` | Delete, and remove `"src/main.ts", ` from `vitest.config.js` | Pass the arguments to `src/index.ts` and print the result. It must answer `--help` | Start listening there, and handle requests in `src/index.ts` or another file with tests, because coverage excludes `src/main.ts` | As your kind says |
+| `exports` and `files` in `package.json` | Keep | Keep | Keep | Delete |
+| `pack:check` in `package.json` | Keep | Keep | Keep | Delete the script, and ` && pnpm run pack:check` at the end of `check` |
+| `package` job in `.github/workflows/ci.yml` | Keep | Keep | Keep | Delete the job and the comment above it |
+| Section `Releases` in `AGENTS.md` and in `docs/development.md` | Keep | Keep | Keep | Delete both |
+| Release files | Keep | Keep | Keep | Run the command below |
 
-```bash
-git rm .github/workflows/pullfrog.yml
-```
-
-## 3. Reset the version and the changelog
-
-Release-please owns these files. A manifest entry other than `0.0.0` that has no tag makes it count every commit and bump from that version, so reset them to their initial state.
-
-| File | Initial state |
-|---|---|
-| `package.json` | `"version": "0.0.0"` |
-| `.release-please-manifest.json` | `{ ".": "0.0.0" }` |
-| `CHANGELOG.md` | Absent. Delete it when the template has released and it exists. Release-please writes it at your first release. |
-
-Check the state:
+Only for a project that is never published:
 
 ```bash
-pnpm pkg get version
-git ls-files .release-please-manifest.json
-test ! -e CHANGELOG.md
+git rm .github/workflows/package.yml .github/workflows/release.yml .release-please-manifest.json release-please-config.json scripts/pack-check.ts docs/releasing.md
 ```
 
-The first command prints `0.0.0`. The second lists `.release-please-manifest.json`. Read that file to see `0.0.0`. The last command exits 0 when `CHANGELOG.md` is absent from the working tree, even before you stage the deletion.
+For a project that you publish, `.release-please-manifest.json` must hold `{ ".": "0.0.0" }`, and `CHANGELOG.md` must not exist. Otherwise the first release continues the version of the template.
 
-## 4. Search for leftovers
+## 5. Check and open the first pull request
 
-Run this in the repository root. It lists every tracked line that names the template, its owner, or its license holder, except the `LICENSE` file:
+1. Delete this guide, then search for leftovers. The search prints nothing when the names are replaced:
 
-```bash
-git grep -n -i -E "typescript-templat[e]|maro11451[0]|Atsuki Nohir[a]" -- . ":(exclude)LICENSE"
-```
+   ```bash
+   git rm docs/onboarding.md
+   git grep -n -i -E "typescript-template|maro114510|Atsuki Nohira" -- . ":(exclude)LICENSE"
+   ```
 
-Brackets in the pattern keep this guide from matching its own command. Run it in a POSIX shell or in PowerShell.
+2. Run every gate. It exits 0:
 
-The command prints nothing when the replacements are complete. Fix each line it prints, then run it again.
+   ```bash
+   pnpm install
+   pnpm run format
+   pnpm run check
+   ```
 
-The template author's line in `LICENSE` stays, because the MIT License requires it, as step 2 says.
-
-## 5. Run every gate and open the first pull request
-
-```bash
-pnpm run check
-```
-
-It exits 0 on a repository whose names are replaced. Commit the edits on your branch with a Conventional Commits title, such as `chore: make the repository its own`, push, and open a pull request with the same title. Every job of the [CI workflow](development.md#ci-jobs) and the `PR title` job passing is your first green CI. Merge it.
+3. Commit with a title such as `chore: make the repository its own`, and put the commit from step 1 in the message. Push, and open a pull request with the same title.
+4. When every check has passed, apply the settings below, then merge.
 
 ## 6. Apply the settings
 
-A setting is not a file, so no edit above reaches it. Apply each one in your repository's settings.
+A template copies files and never settings, so apply these in your repository.
 
-| Setting | Value | Why |
-|---|---|---|
-| [Private vulnerability reporting](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository) | On for public repositories only | It opens the private report form linked from the issue chooser. Private repositories use the channel from step 2. |
-| Dependabot | Turn on alerts and security updates | Version updates come from `.github/dependabot.yml`, which the template ships. Security updates open the pull requests that fix an alert. |
-| Secret scanning and push protection | On, where the plan offers them | An extra layer over the `secrets` gate. No check depends on it. |
-| Merge methods | Allow squash merging only | The history stays one commit per pull request, which the release tool reads. |
-| Default squash commit message | Title set to the pull request title | The title check reads the pull request title and never a commit message, so a squash must use it. |
-| Ruleset for the default branch | See the next table | No file can protect a branch. |
-| Immutable releases | On, before the first release | It applies to later releases only, and the release pipeline depends on it. |
-| Release App, its variable and secret, and `RELEASE_ENABLED` | Set up as [the release section of the development guide](development.md#turn-the-pipeline-on) says, with `RELEASE_ENABLED` last | Without them no release job runs. A template never copies a variable or a secret. |
-
-After applying the settings, open the issue chooser as a contributor without admin or security permissions and follow the security link. For a public repository, verify it opens your repository's private report form. For a private repository, verify you can reach the channel described in `SECURITY.md`.
-
-The ruleset for the default branch holds these rules, with no bypass for anyone:
-
-| Rule | Value |
+| Setting | Value |
 |---|---|
-| Require a pull request before merging | On |
-| Require status checks to pass | Every job of the `CI` workflow and the `PR title` job, chosen from the list GitHub offers once each has run, which step 5 does |
-| Block force pushes | On |
-| Restrict deletions | On |
+| Ruleset for the default branch, with no bypass | Require a pull request. Require the status checks that ran on your first pull request. Block force pushes. Restrict deletions |
+| Merge methods | Allow squash merging only, with the pull request title as the default commit title, because CI checks that title and never a commit message |
+| Dependabot | Turn on alerts and security updates |
+| [Private vulnerability reporting](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository) | On in a public repository, because the issue chooser links to its form |
+| Secret scanning and push protection | On, where your plan offers them |
 
-A private repository on a free plan has no rulesets. The template's gates run on every pull request regardless, and none of them relies on a required status.
+Without the ruleset, a red check blocks no merge. A private repository on a free plan [cannot have one](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets), so there you have to look at the checks yourself before you merge.
+
+To publish releases, follow [the release guide](releasing.md) next. Nothing is released until you do.

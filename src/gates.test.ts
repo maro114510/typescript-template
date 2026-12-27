@@ -57,51 +57,51 @@ const cases = [
   {
     gate: "format:check",
     fixture: "fixtures/format-failing",
-    // The root configuration ignores fixtures/**, and Oxfmt exits 2 on a named file it ignores, so the fixture names a configuration of its own without the pattern. It is not called .oxfmtrc.json, because Oxfmt applies a file of that name to the directory it sits in, and the root gate would then format the fixture.
-    args: (fixture: string) => `-c ${fixture}/config.json ${fixture}/misformatted.ts`,
+    // The configuration of fixtures/ ignores every file in it, and naming the root one with -c keeps Oxfmt from reading it.
+    args: (fixture: string) => `-c .oxfmtrc.json ${fixture}/misformatted.ts`,
     rejection: "Format issues found",
   },
-  // The root configuration ignores fixtures/**, and Oxlint exits 1 with "No files found to lint" on a named file it ignores, so the fixtures name a configuration of their own that extends the root one without inheriting the pattern. It is not called .oxlintrc.json, because Oxlint applies a file of that name to the directory it sits in. The fixtures name a tsconfig of their own, because the type-aware rules need one that includes the file.
+  // The configuration of fixtures/ ignores every file in it, and naming the root one with -c keeps Oxlint from reading it. The fixtures name a tsconfig of their own, because the type-aware rules need one that includes the file.
   {
     gate: "lint",
     fixture: "fixtures/lint-failing/unhandled-promise.ts",
-    args: (fixture: string) => `-c fixtures/lint-failing/config.json ${fixture}`,
+    args: (fixture: string) => `-c .oxlintrc.json ${fixture}`,
     rejection: "no-floating-promises",
   },
   {
     gate: "lint",
     fixture: "fixtures/lint-failing/unsafe-any.ts",
-    args: (fixture: string) => `-c fixtures/lint-failing/config.json ${fixture}`,
+    args: (fixture: string) => `-c .oxlintrc.json ${fixture}`,
     rejection: "no-unsafe-assignment",
   },
   {
     gate: "lint",
     fixture: "fixtures/lint-failing/unawaited-return.ts",
-    args: (fixture: string) => `-c fixtures/lint-failing/config.json ${fixture}`,
+    args: (fixture: string) => `-c .oxlintrc.json ${fixture}`,
     rejection: "return-await",
   },
   {
     gate: "lint",
     fixture: "fixtures/lint-failing/object-in-string.ts",
-    args: (fixture: string) => `-c fixtures/lint-failing/config.json ${fixture}`,
+    args: (fixture: string) => `-c .oxlintrc.json ${fixture}`,
     rejection: "no-base-to-string",
   },
   {
     gate: "lint",
     fixture: "fixtures/lint-failing/sort-without-compare.ts",
-    args: (fixture: string) => `-c fixtures/lint-failing/config.json ${fixture}`,
+    args: (fixture: string) => `-c .oxlintrc.json ${fixture}`,
     rejection: "require-array-sort-compare",
   },
   {
     gate: "lint",
     fixture: "fixtures/lint-failing/lost-precision.ts",
-    args: (fixture: string) => `-c fixtures/lint-failing/config.json ${fixture}`,
+    args: (fixture: string) => `-c .oxlintrc.json ${fixture}`,
     rejection: "no-loss-of-precision",
   },
   {
     gate: "lint",
     fixture: "fixtures/lint-failing/ts-ignore.ts",
-    args: (fixture: string) => `-c fixtures/lint-failing/config.json ${fixture}`,
+    args: (fixture: string) => `-c .oxlintrc.json ${fixture}`,
     rejection: "ban-ts-comment",
   },
   // Each dead code fixture is a directory of its own with a package.json, because Knip reads the dependencies from the package.json of the directory it runs in, and the root gate leaves out fixtures. The fixture takes the root configuration with -c, a path relative to the fixture directory because Knip resolves it after --directory, so the harness exercises the configuration the gate uses.
@@ -169,10 +169,11 @@ test.each(cases)(
 test.each(["await-outside-try.ts", "expect-error-with-reason.ts"])(
   "the lint gate exits zero on the fixtures/lint-passing/%s fixture",
   (file) => {
-    const run = spawnSync(
-      `pnpm run lint -c fixtures/lint-failing/config.json fixtures/lint-passing/${file}`,
-      { cwd: repositoryRoot, encoding: "utf8", shell: true },
-    );
+    const run = spawnSync(`pnpm run lint -c .oxlintrc.json fixtures/lint-passing/${file}`, {
+      cwd: repositoryRoot,
+      encoding: "utf8",
+      shell: true,
+    });
 
     expect(run.status).toBe(0);
   },

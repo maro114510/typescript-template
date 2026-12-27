@@ -21,7 +21,7 @@ To report a vulnerability, follow the [security policy](SECURITY.md) and never o
    pnpm run check
    ```
 
-6. Open a pull request. Its title follows [Conventional Commits](https://www.conventionalcommits.org/), such as `fix: handle an empty name`, because CI rejects any other title and the release tool reads the type.
+6. Open a pull request. Its title follows [Conventional Commits](https://www.conventionalcommits.org/), such as `fix: handle an empty name`, because CI rejects any other title.
 
 CI runs the same gates on your pull request. If a gate fails, the [troubleshooting table](docs/development.md#troubleshooting) says what to do.
 

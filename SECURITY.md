@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Only the latest release and the default branch receive security fixes. The template is not published to the npm registry, so there is no older line to patch.
+Only the default branch and the latest release, if there is one, receive security fixes.
 
 ## Report a vulnerability
 

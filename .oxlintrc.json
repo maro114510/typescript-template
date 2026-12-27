@@ -2,7 +2,6 @@
   "options": { "typeAware": true },
   "plugins": ["typescript", "vitest"],
   "categories": { "correctness": "off" },
-  "ignorePatterns": ["fixtures/**"],
   "rules": {
     "typescript/no-floating-promises": "error",
     "typescript/no-misused-promises": ["error", { "checksConditionals": false }],

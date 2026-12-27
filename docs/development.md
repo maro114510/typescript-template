@@ -1,20 +1,34 @@
 # Development guide
 
-How to work day to day in a repository made from this template. The [README](../README.md) covers what the template is, the first run, and what each script guarantees. This guide covers running one gate, hooks, CI jobs, releases, and what to do when something fails.
+How to work day to day in this repository: the commands, the hook, the CI jobs, and what to do when something fails.
 
-## Running gates
+## Commands
 
-Every caller, a developer, CI, the hook, or an agent, runs a script with `pnpm run <name>`. Only `pnpm run` and `pnpm exec` use the Node.js that `devEngines.runtime` pins. A bare `node` uses whatever Node.js is on your `PATH`.
+Run every script with `pnpm run <name>`, in CI, in a hook, and by hand. A bare `node` or `npm run` uses whatever Node.js is on your `PATH` instead of the pinned one. Install with pnpm only, because npm, Bun, and Yarn write another lockfile and skip the policies of `pnpm-workspace.yaml`.
 
-| To do this | Run |
+Run `pnpm run check` before you push. It runs these gates in this order, changes no tracked file, and stops at the first failure:
+
+| Gate | What it guarantees |
 |---|---|
-| Run every gate before you push | `pnpm run check` |
-| Run one gate on its own | `pnpm run <name>`, for example `pnpm run lint` |
-| Run the tests of one file | `pnpm run test src/index.test.ts` |
-| Fix formatting | `pnpm run format`, then commit the result |
-| Build and run the sample | `pnpm run build`, then `pnpm run start` |
+| `format:check` | Exits non-zero when any file differs from the formatter's output, and lists it |
+| `typecheck` | Exits non-zero on any type error, including a wrong expectation in a type test, without emitting files |
+| `strip-types` | Exits non-zero when Node.js cannot run a TypeScript file under `src` after stripping its types, such as one that holds a decorator, and names the file |
+| `lint` | Runs the type-aware linter, and exits non-zero on any error and on any warning. Never applies a fix |
+| `dead-code` | Exits non-zero on an unused file, export, or dependency |
+| `workflows` | Exits non-zero on a GitHub Actions workflow, or an action under `.github/actions`, that has an insecure pattern zizmor knows. A workflow that passes can still be broken |
+| `secrets` | Exits non-zero when a file under version control holds a secret in a format secretlint knows |
+| `coverage` | Runs every test once with coverage over every source file, and exits non-zero on a failing test or any metric below 100 |
+| `build` | Removes `dist`, then compiles `src` into JavaScript and declarations in `dist`. Exits non-zero on any compiler error |
 
-`check` stops at the first failing gate. Fix that gate, then run `check` again. Every script and its guarantee is in the [README](../README.md#commands).
+These scripts are not part of `check`:
+
+| Script | What it does |
+|---|---|
+| `format` | Rewrites every file in the formatter's scope. Commit the result |
+| `test` | Runs every test once, never in watch mode, and exits non-zero on a failing test |
+| `audit-policy` | Audits the dependencies against the live registry, and exits non-zero on a blocking advisory or an invalid exception |
+| `node-policy` | Reads the live release list of nodejs.org, and exits non-zero when the line of the pinned Node.js has a newer release marked as a security release, or when the list cannot be read |
+| `pr-title` | Reads one pull request title from standard input, and exits non-zero unless it follows Conventional Commits |
 
 ## Changing scripts and versions
 
@@ -38,16 +52,17 @@ Rules for a version:
 
 A person reviews every Dependabot pull request. Never add a workflow that merges them automatically.
 
-## Hooks
+## Pre-commit hook
 
-The pre-commit hook is opt-in, and the [README](../README.md#pre-commit-hook) gives the one command that installs it.
+An opt-in hook rejects a commit that stages an unformatted file or a file that holds a secret. Installing the dependencies never installs it, because every worktree shares the Git directory it changes. CI runs every gate regardless.
 
-| What the hook does | Detail |
-|---|---|
-| Format | Runs the formatter in check mode on the staged files, and rejects the commit when one is unformatted |
-| Secrets | Runs the secret scan on the staged files, and rejects the commit when one holds a secret |
+To opt in, run this once in your clone:
 
-To remove it, run `pnpm exec lefthook uninstall`. The hook is a convenience, and CI runs every gate regardless.
+```bash
+pnpm exec lefthook install
+```
+
+To remove it, run `pnpm exec lefthook uninstall`.
 
 ## CI jobs
 
@@ -57,7 +72,6 @@ CI runs on every pull request and on every push to `main`. The jobs of the `CI` 
 |---|---|
 | `check` | Installs from the lockfile, and runs `pnpm run check` on the pinned Node.js |
 | `check-min-node` | Runs `pnpm run check` on the Node.js minimum that consumers get, 24.15.0, so code that calls a newer API fails here |
-| `package` | Builds and packs the tarball the way a release does, and runs `pack:check` on it |
 
 Two more workflows run outside `CI`:
 
@@ -68,60 +82,13 @@ Two more workflows run outside `CI`:
 
 `node-policy` sees only the releases that the nodejs.org release list marks as security releases. The list does not mark every one: 26.15.1 fixed the critical CVE-2026-143945 without the mark, so the check would not have reported a pin on 26.15.0. Keep checking the [Node.js security announcements](https://nodejs.org/en/blog/vulnerability) for a release that fixes the development Node.js.
 
-Name the pull request title in the Conventional Commits form, for example `feat: add the parser`. The release tool reads that type to pick the next version.
+Name the pull request title in the Conventional Commits form, for example `feat: add the parser`.
 
 ## Releases
 
-A release goes out through a pull request. The pipeline is off in a generated repository until you turn it on.
+The type in a pull request title picks the next version. [The release guide](releasing.md) covers turning releases on, cutting, installing, and correcting one.
 
-```mermaid
-flowchart TD
-  push["push to main"] --> gate{"RELEASE_ENABLED is true"}
-  gate -- no --> stop["no job runs"]
-  gate -- yes --> rp["release-please job"]
-  rp --> merged{"release PR merged"}
-  merged -- no --> pr["release PR opened or updated, CI runs on it"]
-  merged -- yes --> draft["tag and draft release created"]
-  draft --> pack["package job: build and pack once, record the checksum"]
-  pack --> wait["wait for the required reviewer, if one is set"]
-  wait --> pub["publish job: attach, compare, publish"]
-  pub --> rel["immutable release"]
-```
-
-### Turn the pipeline on
-
-A template copies files, not settings, variables, or secrets, so do these once, in this order.
-
-1. Create a GitHub App owned by you, with write access to contents, pull requests, and issues, and install it on this repository only.
-2. Store its client ID as the repository variable `RELEASE_APP_CLIENT_ID` and its private key as the repository secret `RELEASE_APP_PRIVATE_KEY`.
-3. Enable immutable releases in the repository settings. Do it before the first release, because it applies to later releases only.
-4. Create an [environment](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) named `release` in the repository settings, and add yourself under **Required reviewers**. Clear **Allow administrators to bypass configured protection rules**. If you are the only reviewer, leave **Prevent self-review** off, because it would keep you from approving a release you merged.
-5. Clear **Allow auto-merge** in the repository settings, so that a person merges every release pull request.
-6. Set the repository variable `RELEASE_ENABLED` to `true`, last. Any other value leaves the pipeline off.
-
-The approval in step 4 has limits:
-
-- A private repository on GitHub Free, Pro, or Team [cannot set a required reviewer](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments#required-reviewers). There, and wherever step 4 is skipped, merging the release pull request publishes with no further step.
-- It does not stop anyone who has the owner's credentials, an AI agent included. They can approve the release or change any of these settings.
-
-Set the default squash commit title to the pull request title in the repository settings. The title check reads the pull request title and never a commit message, so a squash that takes a single commit's own message could land a commit that the release tool ignores.
-
-### Cut a release
-
-1. Merge changes with Conventional Commits titles. Only `feat`, `fix`, `perf`, `revert`, and a breaking change of any type release anything.
-2. Wait for release-please to open or update the release pull request. It changes `package.json`, `CHANGELOG.md`, and `.release-please-manifest.json`.
-3. Let CI pass on the release pull request, review it, and merge it.
-4. The package job builds and packs once. When the publish job then waits for approval, open the workflow run, select **Review deployments**, and approve.
-5. The publish job attaches the tarball and its checksum to the draft, downloads them again to compare, and then publishes the release.
-
-If the package or publish job fails while the release is still a draft, re-run the failed jobs of that run, except where the table says otherwise. Release-please does not report that release again, and the re-run finishes the existing draft.
-
-| Failure | What to do |
-|---|---|
-| Nobody approved within 30 days | GitHub fails the job, and the run is then too old to re-run. That release stays an unpublished draft |
-| `pnpm run check` fails in the package job | Re-run only when the cause was outside the code, such as a failed download. A re-run checks the same commit, so it cannot pass when the code is at fault, and that release stays an unpublished draft |
-| `Check that the tag points at the packaged commit` | Look at the tag before you re-run. The re-run passes only when the tag exists and points at the commit the package was built from |
-| `Check that the release is immutable` | The release is already published, so do not re-run. When its page does not show it as immutable, select **Enable release immutability** in the repository settings. This release stays mutable, and the setting affects later releases only |
+`check` ends with one more gate, `pack:check`, after `build`. The `package` job of CI runs it too, on a tarball packed the way a release packs it. It packs the tarball, compares its file list with the allowed list, and installs it into a temporary project. There it runs each command in `bin` with `--help`, and imports the package when it has `exports`. It fails on any difference, and on a command that has no `#!` line or does not end within 10 seconds.
 
 ## Troubleshooting
 
@@ -130,7 +97,6 @@ If the package or publish job fails while the release is still a draft, re-run t
 | `pnpm install --frozen-lockfile` fails | `package.json` and `pnpm-lock.yaml` disagree | Run `pnpm install`, then commit the lockfile with the change |
 | `ERR_PNPM_IGNORED_BUILDS` after adding a dependency | The dependency has an install script, and none is allowed by default | Read the script. Record `true` or `false` for it under `allowBuilds` in `pnpm-workspace.yaml`, with the reason in the same pull request |
 | `ERR_PNPM_NO_MATURE_MATCHING_VERSION` or `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION` | The version is younger than the 3 day `minimumReleaseAge` | Wait, or choose an older version. For an urgent security fix, add its exact `name@version` to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`, with a comment naming the advisory |
-| `pnpm run start` fails with `Cannot find module` and `dist/main.js` | `start` runs the built output and does not build first | Run `pnpm run build` first |
 | `format:check` fails | A file differs from the formatter's output | Run `pnpm run format`, then commit the result |
 | `lint` fails on a warning | The gate runs with `--deny-warnings` | Fix the code. Never add a disable comment or turn the rule off |
 | `coverage` fails below 100 | A statement, branch, function, or line is untested | Add a test that asserts its outcome. Never exclude the code from coverage |

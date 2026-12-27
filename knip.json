@@ -1,5 +1,4 @@
 {
-  "entry": ["src/index.ts", "src/main.ts"],
   "project": ["**/*.{ts,mts,cts,tsx}", "!fixtures/**"],
   "exclude": ["unresolved"],
   "ignoreDependencies": ["lefthook"]

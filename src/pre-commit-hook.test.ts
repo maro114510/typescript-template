@@ -35,12 +35,12 @@ function manifestScripts() {
   return manifest.scripts;
 }
 
-// The command the README documents, so the tests install the hook the way a developer who follows the README does.
+// The command the development guide documents, so the tests install the hook the way a developer who follows the guide does.
 function documentedInstallCommand() {
-  const readme = readFileSync(join(repositoryRoot, "README.md"), "utf8");
-  const command = /## Pre-commit hook[\s\S]*?```bash\n(.+)\n```/.exec(readme)?.[1];
+  const guide = readFileSync(join(repositoryRoot, "docs/development.md"), "utf8");
+  const command = /## Pre-commit hook[\s\S]*?```bash\n(.+)\n```/.exec(guide)?.[1];
   if (command === undefined) {
-    throw new Error("README.md documents no install command for the pre-commit hook");
+    throw new Error("docs/development.md documents no install command for the pre-commit hook");
   }
   return command;
 }
