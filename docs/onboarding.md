@@ -30,6 +30,14 @@ Each row is one edit. Every value below is yours: pick it, then use it in every 
 - **Public repository.** Replace the security `url` in `.github/ISSUE_TEMPLATE/config.yml` with `https://github.com/<your-account>/<your-repository>/security/advisories/new`. Keep the GitHub reporting instructions in `SECURITY.md` and enable private vulnerability reporting in step 6.
 - **Private repository.** Choose a channel your maintainers monitor and contributors can use privately, such as an HTTPS form whose submissions go only to maintainers. In `SECURITY.md`, replace the GitHub reporting steps and the paragraph below them with instructions for that channel. Set the security `url` in `.github/ISSUE_TEMPLATE/config.yml` to the channel's HTTPS URL. If you use a security email address, list it in `SECURITY.md` and link the chooser to `https://github.com/<your-account>/<your-repository>/security/policy`.
 
+### Delete the Pullfrog workflow
+
+The template's maintainer uses `.github/workflows/pullfrog.yml` to run Pullfrog for reviews and conflict resolution on the template itself. Your repository does not need it, and the workflow asks for provider API keys and an `id-token: write` permission, so delete it:
+
+```bash
+git rm .github/workflows/pullfrog.yml
+```
+
 ## 3. Reset the version and the changelog
 
 Release-please owns these files. A manifest entry other than `0.0.0` that has no tag makes it count every commit and bump from that version, so reset them to their initial state.
