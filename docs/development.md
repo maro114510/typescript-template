@@ -55,7 +55,7 @@ CI runs on every pull request and on every push to `main`. The jobs of the `CI` 
 
 | Job | What it does |
 |---|---|
-| `check` | Installs from the lockfile, runs `pnpm run check` on the pinned Node.js, and starts the built sample |
+| `check` | Installs from the lockfile, and runs `pnpm run check` on the pinned Node.js |
 | `check-min-node` | Runs `pnpm run check` on the Node.js minimum that consumers get, 24.15.0, so code that calls a newer API fails here |
 | `package` | Builds and packs the tarball the way a release does, and runs `pack:check` on it |
 

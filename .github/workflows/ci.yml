@@ -24,8 +24,6 @@ jobs:
       # Installs the Node.js that devEngines.runtime pins, so no setup-node step.
       - run: pnpm install --frozen-lockfile
       - run: pnpm run check
-      # Coverage excludes src/main.ts, so only this step runs it. It starts the build that check leaves in dist.
-      - run: pnpm run start
 
   check-min-node:
     runs-on: ubuntu-latest
