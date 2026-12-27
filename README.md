@@ -99,7 +99,7 @@ pnpm exec lefthook install
 | Layout and scripts | One package at the root, one name per duty, and one `check` that every caller runs |
 | Tests | Normal, boundary, and error cases, with 100 percent coverage on every metric and no exclusion beyond a closed list |
 | Static analysis | A closed list of lint rules, and no second reporter for any defect |
-| Supply chain | Renovate for updates, a deny-by-default install script list, a 3 day minimum release age, an audit with expiring exceptions, secretlint, and zizmor |
+| Supply chain | Dependabot for updates, a deny-by-default install script list, a 3 day minimum release age, an audit with expiring exceptions, secretlint, and zizmor |
 | Release | release-please opens a release pull request, and a tarball is verified, attached to a draft, then published as an immutable release |
 | Documents | One `AGENTS.md` for AI agents, and a manual onboarding list instead of a setup script |
 

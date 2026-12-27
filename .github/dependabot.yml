@@ -1,0 +1,45 @@
+version: 2
+
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    ignore:
+      # The consumer minimum is Node.js 24, so its types stay on 24.
+      - dependency-name: "@types/node"
+        versions: [">=25"]
+    groups:
+      # Each pair moves together, major updates included.
+      vitest:
+        patterns:
+          - "vitest"
+          - "@vitest/*"
+      oxlint:
+        patterns:
+          - "oxlint"
+          - "oxlint-tsgolint"
+      development-tools:
+        dependency-type: "development"
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    groups:
+      github-actions:
+        patterns:
+          - "*"

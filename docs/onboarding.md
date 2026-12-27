@@ -87,8 +87,7 @@ A setting is not a file, so no edit above reaches it. Apply each one in your rep
 | Setting | Value | Why |
 |---|---|---|
 | [Private vulnerability reporting](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository) | On for public repositories only | It opens the private report form linked from the issue chooser. Private repositories use the channel from step 2. |
-| Renovate | Install the [Renovate app](https://github.com/apps/renovate) on this repository only | Renovate opens the dependency updates, and the template ships its configuration in `renovate.json`. |
-| Dependabot | Turn off security updates and version updates, and leave alerts on | Renovate owns updates, and it reads the alerts to open vulnerability update pull requests. |
+| Dependabot | Turn on alerts and security updates | Version updates come from `.github/dependabot.yml`, which the template ships. Security updates open the pull requests that fix an alert. |
 | Secret scanning and push protection | On, where the plan offers them | An extra layer over the `secrets` gate. No check depends on it. |
 | Merge methods | Allow squash merging only | The history stays one commit per pull request, which the release tool reads. |
 | Default squash commit message | Title set to the pull request title | The title check reads the pull request title and never a commit message, so a squash must use it. |

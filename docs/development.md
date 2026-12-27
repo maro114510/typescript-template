@@ -31,11 +31,12 @@ Rules for a version:
 | Every dev dependency | Pin it exactly, with no range |
 | `vitest` and `@vitest/coverage-v8`, `oxlint` and `oxlint-tsgolint` | Move each pair together |
 | Development Node.js in `devEngines.runtime` | Stay on the newest Active LTS line |
-| Consumer minimum Node.js | Raise it only in a major version. Change `engines.node`, `NODE_MIN` in `.github/workflows/ci.yml`, `@types/node`, its limit in `renovate.json`, and every mention of the old version together |
+| Consumer minimum Node.js | Raise it only in a major version. Change `engines.node`, `NODE_MIN` in `.github/workflows/ci.yml`, `@types/node`, its limit in `.github/dependabot.yml`, and every mention of the old version together |
 | A version in `minimumReleaseAgeExclude` | Only the repository owner allows it, and only to fix a `high` or `critical` advisory. Drop the entry in the next dependency pull request after the version is 3 days old |
-| zizmor in `scripts/workflows.ts` | Renovate does not update it. Raise the version and every digest by hand |
+| `devEngines.runtime` and `packageManager` in `package.json` | Raise them by hand |
+| zizmor in `scripts/workflows.ts` | Dependabot does not update it. Raise the version and every digest by hand |
 
-A person reviews every Renovate pull request. Never turn on automatic merging in `renovate.json`.
+A person reviews every Dependabot pull request. Never add a workflow that merges them automatically.
 
 ## Hooks
 
@@ -56,7 +57,6 @@ CI runs on every pull request and on every push to `main`. The jobs of the `CI` 
 |---|---|
 | `check` | Installs from the lockfile, runs `pnpm run check` on the pinned Node.js, and starts the built sample |
 | `check-min-node` | Runs `pnpm run check` on the Node.js minimum that consumers get, 24.15.0, so code that calls a newer API fails here |
-| `renovate-config` | Validates `renovate.json` in strict mode |
 | `package` | Builds and packs the tarball the way a release does, and runs `pack:check` on it |
 
 Two more workflows run outside `CI`:
