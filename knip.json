@@ -1,6 +1,6 @@
 {
   "entry": ["src/index.ts", "src/main.ts"],
-  "project": ["src/**/*.ts", "scripts/**/*.ts"],
+  "project": ["**/*.{ts,mts,cts,tsx}", "!fixtures/**"],
   "exclude": ["unresolved"],
   "ignoreDependencies": ["lefthook"]
 }

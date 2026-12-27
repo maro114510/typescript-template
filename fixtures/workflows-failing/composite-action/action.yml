@@ -1,0 +1,8 @@
+name: composite-action
+description: Uses an action that no commit SHA pins
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false

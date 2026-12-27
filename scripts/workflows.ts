@@ -77,10 +77,14 @@ const obtainArchive = async (entry: { asset: string; sha256: string }): Promise<
 };
 
 const trackedWorkflows = (): string[] => {
-  const listed = spawnSync("git", ["ls-files", "-z", "--", ".github/workflows"], {
-    cwd: repositoryRoot,
-    encoding: "utf8",
-  });
+  const listed = spawnSync(
+    "git",
+    ["ls-files", "-z", "--", ".github/workflows", ".github/actions"],
+    {
+      cwd: repositoryRoot,
+      encoding: "utf8",
+    },
+  );
   if (listed.status !== 0) {
     throw new Error(`git ls-files failed: ${listed.stderr}`);
   }

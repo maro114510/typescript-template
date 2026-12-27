@@ -60,7 +60,7 @@ Run every script with `pnpm run <name>`, and never with `npm run` or `node --run
 | `strip-types` | Exits non-zero when Node.js cannot run a TypeScript file under `src` after stripping its types, such as one that holds a decorator, and names the file | No | Yes |
 | `lint` | Runs the type-aware linter, and exits non-zero on any error and on any warning. Never applies a fix | No | Yes |
 | `dead-code` | Exits non-zero on an unused file, export, or dependency | No | Yes |
-| `workflows` | Exits non-zero on a GitHub Actions workflow that breaks the security rules | No | Yes |
+| `workflows` | Exits non-zero on a GitHub Actions workflow, or an action under `.github/actions`, that breaks the security rules | No | Yes |
 | `secrets` | Exits non-zero when a file under version control holds a secret | No | Yes |
 | `coverage` | Runs every test once with coverage over every source file, and exits non-zero on a failing test or any metric below 100 | No | Yes |
 | `test` | Runs every test once, never in watch mode, and exits non-zero on a failing test | No | No, because `coverage` runs the same tests |

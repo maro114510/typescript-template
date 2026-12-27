@@ -16,6 +16,11 @@
     "typescript/use-unknown-in-catch-callback-variable": "error",
     "typescript/no-unnecessary-type-assertion": "error",
     "typescript/switch-exhaustiveness-check": "error",
+    "typescript/return-await": ["error", "error-handling-correctness-only"],
+    "typescript/no-base-to-string": "error",
+    "typescript/require-array-sort-compare": "error",
+    "typescript/ban-ts-comment": "error",
+    "eslint/no-loss-of-precision": "error",
     "eslint/no-unused-vars": "error",
     "vitest/no-disabled-tests": "error"
   }

@@ -1,10 +1,18 @@
 import assert from "node:assert/strict";
 import { execFile, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
@@ -66,7 +74,37 @@ const cases = [
     args: (fixture: string) => `-c fixtures/lint-failing/config.json ${fixture}`,
     rejection: "no-unsafe-assignment",
   },
-  // Each dead code fixture is a directory of its own with a package.json, because Knip reads the dependencies from the package.json of the directory it runs in, and the root gate scans only src. The fixture takes the root configuration with -c, a path relative to the fixture directory because Knip resolves it after --directory, so the harness exercises the configuration the gate uses.
+  {
+    gate: "lint",
+    fixture: "fixtures/lint-failing/unawaited-return.ts",
+    args: (fixture: string) => `-c fixtures/lint-failing/config.json ${fixture}`,
+    rejection: "return-await",
+  },
+  {
+    gate: "lint",
+    fixture: "fixtures/lint-failing/object-in-string.ts",
+    args: (fixture: string) => `-c fixtures/lint-failing/config.json ${fixture}`,
+    rejection: "no-base-to-string",
+  },
+  {
+    gate: "lint",
+    fixture: "fixtures/lint-failing/sort-without-compare.ts",
+    args: (fixture: string) => `-c fixtures/lint-failing/config.json ${fixture}`,
+    rejection: "require-array-sort-compare",
+  },
+  {
+    gate: "lint",
+    fixture: "fixtures/lint-failing/lost-precision.ts",
+    args: (fixture: string) => `-c fixtures/lint-failing/config.json ${fixture}`,
+    rejection: "no-loss-of-precision",
+  },
+  {
+    gate: "lint",
+    fixture: "fixtures/lint-failing/ts-ignore.ts",
+    args: (fixture: string) => `-c fixtures/lint-failing/config.json ${fixture}`,
+    rejection: "ban-ts-comment",
+  },
+  // Each dead code fixture is a directory of its own with a package.json, because Knip reads the dependencies from the package.json of the directory it runs in, and the root gate leaves out fixtures. The fixture takes the root configuration with -c, a path relative to the fixture directory because Knip resolves it after --directory, so the harness exercises the configuration the gate uses.
   {
     gate: "dead-code",
     fixture: "fixtures/dead-code-failing/unused-dependency",
@@ -84,6 +122,12 @@ const cases = [
     fixture: "fixtures/dead-code-failing/unused-file",
     args: (fixture: string) => `--directory ${fixture} -c ../../../knip.json`,
     rejection: "Unused files",
+  },
+  {
+    gate: "dead-code",
+    fixture: "fixtures/dead-code-failing/unused-test",
+    args: (fixture: string) => `--directory ${fixture} -c ../../../knip.json`,
+    rejection: "tests/index.test.ts",
   },
   // The gate takes a workflow path as an argument, so a fixture workflow outside .github/workflows reaches it without a configuration of its own.
   {
@@ -118,6 +162,19 @@ test.each(cases)(
 
     expect(run.status).toBeGreaterThan(0);
     expect(`${run.stdout}${run.stderr}`).toContain(rejection);
+  },
+  60_000,
+);
+
+test.each(["await-outside-try.ts", "expect-error-with-reason.ts"])(
+  "the lint gate exits zero on the fixtures/lint-passing/%s fixture",
+  (file) => {
+    const run = spawnSync(
+      `pnpm run lint -c fixtures/lint-failing/config.json fixtures/lint-passing/${file}`,
+      { cwd: repositoryRoot, encoding: "utf8", shell: true },
+    );
+
+    expect(run.status).toBe(0);
   },
   60_000,
 );
@@ -193,6 +250,34 @@ test("the workflows gate exits zero on a pinned workflow whose job sets least pr
   });
 
   expect(run.status).toBe(0);
+}, 60_000);
+
+// The gate runs without an argument in a temporary repository, because only then does it choose the files itself. The installed modules are linked, so the run shares the cached zizmor archive.
+test("the workflows gate exits non-zero on a tracked composite action that uses an unpinned action", () => {
+  const repository = mkdtempSync(join(tmpdir(), "workflows-gate-"));
+  try {
+    for (const [source, target] of [
+      ["scripts/workflows.ts", "scripts"],
+      ["fixtures/workflows-passing/least-privilege.yml", ".github/workflows"],
+      ["fixtures/workflows-failing/composite-action/action.yml", ".github/actions/sample"],
+    ] as const) {
+      mkdirSync(join(repository, target), { recursive: true });
+      copyFileSync(join(repositoryRoot, source), join(repository, target, basename(source)));
+    }
+    symlinkSync(join(repositoryRoot, "node_modules"), join(repository, "node_modules"), "junction");
+    spawnSync("git", ["init"], { cwd: repository });
+    spawnSync("git", ["add", ".github"], { cwd: repository });
+
+    const run = spawnSync(process.execPath, ["scripts/workflows.ts"], {
+      cwd: repository,
+      encoding: "utf8",
+    });
+
+    expect(run.status).toBeGreaterThan(0);
+    expect(`${run.stdout}${run.stderr}`).toContain("unpinned-uses");
+  } finally {
+    rmSync(repository, { recursive: true, force: true });
+  }
 }, 60_000);
 
 const highAdvisory = join(repositoryRoot, "fixtures/audit-failing/high-advisory.json");
