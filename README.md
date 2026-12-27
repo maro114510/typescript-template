@@ -56,7 +56,7 @@ Run every script with `pnpm run <name>`, and never with `npm run` or `node --run
 | `check` | Runs every gate marked yes in order, and stops at the first failure. Exits non-zero when any gate fails | No | Not applicable |
 | `format` | Rewrites every file in the formatter's scope to the formatter's output | Yes | No |
 | `format:check` | Exits non-zero when any file differs from the formatter's output, and lists it | No | Yes |
-| `typecheck` | Exits non-zero on any type error, without emitting files | No | Yes |
+| `typecheck` | Exits non-zero on any type error, including a wrong expectation in a type test, without emitting files | No | Yes |
 | `strip-types` | Exits non-zero when Node.js cannot run a TypeScript file under `src` after stripping its types, such as one that holds a decorator, and names the file | No | Yes |
 | `lint` | Runs the type-aware linter, and exits non-zero on any error and on any warning. Never applies a fix | No | Yes |
 | `dead-code` | Exits non-zero on an unused file, export, or dependency | No | Yes |
@@ -64,7 +64,6 @@ Run every script with `pnpm run <name>`, and never with `npm run` or `node --run
 | `secrets` | Exits non-zero when a file under version control holds a secret | No | Yes |
 | `coverage` | Runs every test once with coverage over every source file, and exits non-zero on a failing test or any metric below 100 | No | Yes |
 | `test` | Runs every test once, never in watch mode, and exits non-zero on a failing test | No | No, because `coverage` runs the same tests |
-| `test:types` | Runs the type-level tests, and exits non-zero when a type expectation fails | No | Yes |
 | `build` | Removes `dist`, then compiles `src` into JavaScript and declarations in `dist`. Exits non-zero on any compiler error | No | Yes |
 | `pack:check` | Packs the tarball, compares its file list with the allowed list, then installs it into a temporary project and imports it. Exits non-zero on any difference or failure. Run it after `build` | No | Yes |
 | `start` | Runs `dist/main.js` and prints the sample output. It does not build first, so it fails until `build` has run | No | No |
@@ -75,7 +74,7 @@ Run every script with `pnpm run <name>`, and never with `npm run` or `node --run
 
 ```mermaid
 flowchart LR
-  A[format:check] --> B[typecheck] --> C[strip-types] --> D[lint] --> E[dead-code] --> F[workflows] --> G[secrets] --> H[coverage] --> I[test:types] --> J[build] --> K[pack:check]
+  A[format:check] --> B[typecheck] --> C[strip-types] --> D[lint] --> E[dead-code] --> F[workflows] --> G[secrets] --> H[coverage] --> I[build] --> J[pack:check]
 ```
 
 ## Pre-commit hook
