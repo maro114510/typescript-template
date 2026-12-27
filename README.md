@@ -68,6 +68,7 @@ Run every script with `pnpm run <name>`, and never with `npm run` or `node --run
 | `pack:check` | Packs the tarball, compares its file list with the allowed list, then installs it into a temporary project and imports it. Exits non-zero on any difference or failure. Run it after `build` | No | Yes |
 | `start` | Runs `dist/main.js` and prints the sample output. It does not build first, so it fails until `build` has run | No | No |
 | `audit-policy` | Audits the dependencies against the live registry, and exits non-zero on a blocking advisory or an invalid exception | No | No, because a scheduled workflow runs it |
+| `node-policy` | Reads the live release list of nodejs.org, and exits non-zero when the line of the pinned Node.js has a newer release marked as a security release, or when the list cannot be read | No | No, because a scheduled workflow runs it |
 | `pr-title` | Reads one pull request title from standard input, and exits non-zero unless it follows Conventional Commits | No | No, because only the pull request workflow supplies a title |
 
 `check` runs the gates in this order, cheapest first, with the build last so that `pack:check` finds a fresh `dist`:

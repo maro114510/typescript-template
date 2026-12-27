@@ -21,3 +21,6 @@ jobs:
       # Installs the Node.js that devEngines.runtime pins, so no setup-node step.
       - run: pnpm install --frozen-lockfile
       - run: pnpm run audit-policy
+      # Runs after a failed dependency audit too, so one failure never hides the other.
+      - if: ${{ !cancelled() }}
+        run: pnpm run node-policy

@@ -64,9 +64,9 @@ Two more workflows run outside `CI`:
 | Workflow | When | What it does |
 |---|---|---|
 | `PR title` | A pull request is opened, edited, pushed to, or reopened | Rejects a title that does not follow Conventional Commits |
-| `Audit` | Every day on a schedule, never on a pull request | Runs `pnpm run audit-policy`, which fails on a `high` or `critical` advisory |
+| `Audit` | Every day on a schedule, never on a pull request | Runs `pnpm run audit-policy`, which fails on a `high` or `critical` advisory, and `pnpm run node-policy`, which fails on a newer security release of the pinned Node.js line |
 
-`Audit` reads npm dependencies only, so check the [Node.js security announcements](https://nodejs.org/en/blog/vulnerability) for a release that fixes the development Node.js.
+`node-policy` sees only the releases that the nodejs.org release list marks as security releases. The list does not mark every one: 26.15.1 fixed the critical CVE-2026-143945 without the mark, so the check would not have reported a pin on 26.15.0. Keep checking the [Node.js security announcements](https://nodejs.org/en/blog/vulnerability) for a release that fixes the development Node.js.
 
 Name the pull request title in the Conventional Commits form, for example `feat: add the parser`. The release tool reads that type to pick the next version.
 
@@ -127,4 +127,5 @@ If the package or publish job fails while the release is still a draft, re-run t
 | `check` passes and `check-min-node` fails | The code calls an API that Node.js 24.15.0 lacks | Use an API the minimum has |
 | `PR title` fails | The title does not follow Conventional Commits | Edit the title, for example `fix: handle an empty name` |
 | `Audit` fails | A `high` or `critical` advisory affects a dependency | Update the dependency. Only when no fix exists, add an entry with `id`, `reason`, and `until` to `audit-exceptions.json` |
+| `Audit` fails in `node-policy` | A newer security release of the pinned Node.js line exists, or the release list could not be read | Raise `devEngines.runtime` to the release that the message names or a newer one, then run `pnpm install`. When the list could not be read, run the job again |
 | A script behaves differently from CI | It ran on another Node.js than the pinned one | Run it through `pnpm run` or `pnpm exec` |
