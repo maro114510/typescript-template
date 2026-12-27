@@ -45,7 +45,7 @@ For day-to-day work, read [the development guide](docs/development.md).
 | Choice | In short |
 |---|---|
 | Runtime and package manager | Node.js and pnpm, pinned to exact versions in `package.json`. Consumers need Node.js 24.15.0 or later |
-| Language | TypeScript 7 in strict mode, ES modules only, and only syntax that Node.js type stripping can erase |
+| Language | TypeScript 7 in strict mode, ES modules only, and no syntax that `erasableSyntaxOnly` rejects, such as an `enum` |
 | Quality tools | One tool per duty: Oxfmt, Oxlint with type-aware rules, `tsc`, Vitest, Knip, and Lefthook |
 | Package | One public entry, a `dist` allowlist, and a private package whose tarball is checked by installing it |
 | Tests | Normal, boundary, and error cases, with 100 percent coverage on every metric and no exclusion beyond a closed list |
