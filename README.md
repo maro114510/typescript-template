@@ -26,7 +26,7 @@ It adds no framework, database, Docker, or monorepo layout, does not publish to 
 
 ## Getting started
 
-Choose **Use this template**, then follow [the onboarding guide](docs/onboarding.md). It is a manual list, and it ends with your first green pull request.
+Choose **Use this template**, then follow [the onboarding guide](docs/onboarding.md). For a repository in the SHA-256 format, [start from the guide](docs/onboarding.md#create-a-sha-256-repository) instead. It is a manual list, and it ends with your first green pull request.
 
 To try the template first, install the pnpm version in the `packageManager` field of `package.json`, clone this repository, and run:
 
