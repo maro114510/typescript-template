@@ -103,7 +103,13 @@ Set the default squash commit title to the pull request title in the repository 
 3. Let CI pass on the release pull request, review it, and merge it.
 4. The package job builds and packs once, and the publish job attaches the tarball and its checksum to the draft, downloads them again to compare, and then publishes the release.
 
-If the publish job fails after the draft exists, re-run the failed jobs of that run. Release-please does not report that release again, and the re-run finishes the existing draft.
+If the package or publish job fails while the release is still a draft, re-run the failed jobs of that run, except where the table says otherwise. Release-please does not report that release again, and the re-run finishes the existing draft.
+
+| Failure | What to do |
+|---|---|
+| `pnpm run check` fails in the package job | Re-run only when the cause was outside the code, such as a failed download. A re-run checks the same commit, so it cannot pass when the code is at fault, and that release stays an unpublished draft |
+| `Check that the tag points at the packaged commit` | Look at the tag before you re-run. The re-run passes only when the tag exists and points at the commit the package was built from |
+| `Check that the release is immutable` | The release is already published, so do not re-run. When its page does not show it as immutable, select **Enable release immutability** in the repository settings. This release stays mutable, and the setting affects later releases only |
 
 ## Troubleshooting
 

@@ -32,7 +32,8 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       # Installs the Node.js that devEngines.runtime pins, so no setup-node step.
       - run: pnpm install --frozen-lockfile
-      - run: pnpm run build
+      # The release waits for no CI run, so every gate runs here on the commit that is packed. It ends with a build that leaves dist.
+      - run: pnpm run check
       # The checksum file is in the format of sha256sum, so that `sha256sum --check` reads it where the tarball is.
       - id: pack
         run: |
