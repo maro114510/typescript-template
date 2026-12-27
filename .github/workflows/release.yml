@@ -52,6 +52,8 @@ jobs:
     if: vars.RELEASE_ENABLED == 'true' && needs.release-pr.outputs.release_created == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # The job waits here for the required reviewer the owner set on this environment. GitHub creates a missing environment with no rules, so without that setup the job runs at once.
+    environment: release
     # A run that fails before publishing leaves the draft release and its tag, and release-please does not report that release again. Re-running the failed jobs of the run finishes it, because the attach step replaces an asset that is already there.
     steps:
       # The token of this job's own App, with write on contents only, because an App token dies with its job and cannot come from the release-pr job.
