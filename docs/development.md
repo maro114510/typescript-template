@@ -25,6 +25,7 @@ These scripts are not part of `check`:
 |---|---|
 | `format` | Rewrites every file in the formatter's scope. Commit the result |
 | `test` | Runs every test once, never in watch mode, and exits non-zero on a failing test |
+| `mutation` | Changes the code under `src` in small ways, runs the tests against each change, and exits non-zero when any change passes them. It shows a weak assertion that coverage does not. CI does not run it |
 | `audit-policy` | Audits the dependencies against the live registry, and exits non-zero on a blocking advisory or an invalid exception |
 | `node-policy` | Reads the live release list of nodejs.org, and exits non-zero when the line of the pinned Node.js has a newer release marked as a security release, or when the list cannot be read |
 | `pr-title` | Reads one pull request title from standard input, and exits non-zero unless it follows Conventional Commits |
@@ -42,7 +43,7 @@ Rules for a version:
 | Version | Rule |
 |---|---|
 | Every dev dependency | Pin it exactly, with no range |
-| `vitest` and `@vitest/coverage-v8`, `oxlint` and `oxlint-tsgolint` | Move each pair together |
+| `vitest` and `@vitest/coverage-v8`, `oxlint` and `oxlint-tsgolint`, `@stryker-mutator/core` and `@stryker-mutator/vitest-runner` | Move each pair together |
 | Development Node.js in `devEngines.runtime` | Stay on the newest Active LTS line |
 | Consumer minimum Node.js | Raise it only in a major version. Change `engines.node`, `NODE_MIN` in `.github/workflows/ci.yml`, `@types/node`, its limit in `.github/dependabot.yml`, and every mention of the old version together |
 | A version in `minimumReleaseAgeExclude` | Only the repository owner allows it, and only to fix a `high` or `critical` advisory. Drop the entry in the next dependency pull request after the version is 3 days old |

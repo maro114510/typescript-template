@@ -29,12 +29,15 @@
     "audit-policy": "node scripts/audit-policy.ts",
     "node-policy": "node scripts/node-policy.ts",
     "pack:check": "node scripts/pack-check.ts",
+    "mutation": "stryker run",
     "check": "pnpm run format:check && pnpm run typecheck && pnpm run lint && pnpm run dead-code && pnpm run workflows && pnpm run secrets && pnpm run coverage && pnpm run build && pnpm run pack:check",
     "pr-title": "commitlint"
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
+    "@stryker-mutator/core": "10.2.0",
+    "@stryker-mutator/vitest-runner": "10.2.0",
     "@types/node": "24.19.5",
     "@vitest/coverage-v8": "5.1.2",
     "knip": "6.57.0",
