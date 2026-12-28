@@ -1,6 +1,7 @@
 node_modules
 dist
 coverage
+.stryker-tmp
 
 # Environment files hold secrets
 .env
