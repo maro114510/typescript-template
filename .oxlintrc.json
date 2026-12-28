@@ -1,6 +1,6 @@
 {
   "options": { "typeAware": true },
-  "plugins": ["typescript", "vitest"],
+  "plugins": ["typescript", "vitest", "import"],
   "categories": { "correctness": "off" },
   "rules": {
     "typescript/no-floating-promises": "error",
@@ -21,6 +21,7 @@
     "typescript/ban-ts-comment": "error",
     "eslint/no-loss-of-precision": "error",
     "eslint/no-unused-vars": "error",
-    "vitest/no-disabled-tests": "error"
+    "vitest/no-disabled-tests": "error",
+    "import/no-cycle": "error"
   }
 }

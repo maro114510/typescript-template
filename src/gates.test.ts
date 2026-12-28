@@ -91,6 +91,12 @@ const cases = [
     args: (fixture: string) => `-c .oxlintrc.json ${fixture}`,
     rejection: "ban-ts-comment",
   },
+  {
+    gate: "lint",
+    fixture: "fixtures/lint-failing/import-cycle.ts",
+    args: (fixture: string) => `-c .oxlintrc.json ${fixture}`,
+    rejection: "no-cycle",
+  },
   // Each dead code fixture is a directory of its own with a package.json, because Knip reads the dependencies from the package.json of the directory it runs in, and the root gate leaves out fixtures. The fixture takes the root configuration with -c, a path relative to the fixture directory because Knip resolves it after --directory, so the harness exercises the configuration the gate uses.
   {
     gate: "dead-code",
