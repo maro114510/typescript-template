@@ -88,6 +88,8 @@ Edit each part as the column of your kind says. When you will never publish the 
 | Section `Releases` in `AGENTS.md` and in `docs/development.md` | Keep | Keep | Keep | Delete both |
 | Release files | Keep | Keep | Keep | Run the command below |
 
+When an export of `src/index.ts` uses a type from Node.js, such as `IncomingMessage` in a server, move `@types/node` from `devDependencies` to `dependencies` and run `pnpm install`. Otherwise `pack:check` fails because the package cannot resolve its own types.
+
 Only for a project that is never published:
 
 ```bash
